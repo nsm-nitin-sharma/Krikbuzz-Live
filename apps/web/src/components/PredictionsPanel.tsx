@@ -27,19 +27,31 @@ export function PredictionsPanel({
 }: PredictionsPanelProps) {
   const [selected, setSelected] = useState<PredictionBucket>('6-10');
   const [myPredictions, setMyPredictions] = useState<UserPredictionItem[]>([]);
+  const [scoredReceipt, setScoredReceipt] = useState<UserPredictionItem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     if (!match || !token) {
       setMyPredictions([]);
+      setScoredReceipt(null);
       return;
     }
     let active = true;
     api
       .getMyPredictions(match.id, token)
       .then((res) => {
-        if (active) setMyPredictions(res.predictions);
+        if (!active) return;
+        setMyPredictions((prev) => {
+          const prevScoredIds = new Set(prev.filter((p) => p.status === 'scored').map((p) => p.id));
+          const newlyScored = res.predictions.find(
+            (p) => p.status === 'scored' && !prevScoredIds.has(p.id),
+          );
+          if (newlyScored && prev.length > 0) {
+            setScoredReceipt(newlyScored);
+          }
+          return res.predictions;
+        });
       })
       .catch(() => undefined);
     return () => {
@@ -109,23 +121,64 @@ export function PredictionsPanel({
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
             <span className="meta-text">
               Live Over {activeOverNum}
-              {activePick ? ` · Pick: ${activePick.bucket}` : ''}
+              {activePick
+                ? ` · ${activePick.bucket} ${
+                    activePick.bucket === '0-5'
+                      ? activeOverRuns <= 5
+                        ? '(on pace)'
+                        : '(bust)'
+                      : activePick.bucket === '6-10'
+                        ? activeOverRuns < 6
+                          ? `(needs ${6 - activeOverRuns}+)`
+                          : activeOverRuns <= 10
+                            ? '(on target)'
+                            : '(bust)'
+                        : activeOverRuns >= 11
+                          ? '(locked in)'
+                          : `(needs ${11 - activeOverRuns}+)`
+                  }`
+                : ''}
             </span>
             <span className="meta-text mono" style={{ color: 'var(--color-ink)', fontWeight: 600 }}>
               {activeOverRuns} runs
             </span>
           </div>
           <div className="meter-track" aria-hidden="true">
-            <div className="meter-zone" />
-            <div className="meter-zone" />
-            <div className="meter-zone" />
+            <div className={`meter-zone${activePick?.bucket === '0-5' ? ' meter-zone--picked' : ''}`} />
+            <div className={`meter-zone${activePick?.bucket === '6-10' ? ' meter-zone--picked' : ''}`} />
+            <div className={`meter-zone${activePick?.bucket === '11+' ? ' meter-zone--picked' : ''}`} />
             <div className="meter-fill" style={{ transform: `scaleX(${meterRatio})` }} />
           </div>
           <div className="meter-labels">
-            <span>0-5</span>
-            <span>6-10</span>
-            <span>11+</span>
+            <span className={activePick?.bucket === '0-5' ? 'meter-lbl--picked' : undefined}>0-5</span>
+            <span className={activePick?.bucket === '6-10' ? 'meter-lbl--picked' : undefined}>6-10</span>
+            <span className={activePick?.bucket === '11+' ? 'meter-lbl--picked' : undefined}>11+</span>
           </div>
+        </div>
+      ) : null}
+
+      {scoredReceipt ? (
+        <div
+          className={`receipt-banner${
+            (scoredReceipt.pointsAwarded ?? 0) >= 10
+              ? ' receipt-banner--exact'
+              : (scoredReceipt.pointsAwarded ?? 0) > 0
+                ? ' receipt-banner--near'
+                : ''
+          }`}
+          role="status"
+        >
+          <span>
+            Over {scoredReceipt.over} scored: <strong>{scoredReceipt.actualRuns} runs</strong> (pick {scoredReceipt.bucket})
+          </span>
+          <span className="mono" style={{ fontWeight: 600 }}>
+            +{scoredReceipt.pointsAwarded ?? 0}{' '}
+            {(scoredReceipt.pointsAwarded ?? 0) >= 10
+              ? 'Exact'
+              : (scoredReceipt.pointsAwarded ?? 0) > 0
+                ? 'Adjacent'
+                : 'Miss'}
+          </span>
         </div>
       ) : null}
 

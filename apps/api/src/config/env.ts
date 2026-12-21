@@ -18,6 +18,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().optional(),
   REDIS_URL: z.string().optional(),
 
+  LLM_PROVIDER: z.enum(['auto', 'groq', 'gemini']).default('auto'),
+
   GROQ_API_KEY: z.string().optional(),
   GROQ_FAST_MODEL: z.string().default('llama-3.1-8b-instant'),
   GROQ_SMART_MODEL: z.string().default('llama-3.3-70b-versatile'),

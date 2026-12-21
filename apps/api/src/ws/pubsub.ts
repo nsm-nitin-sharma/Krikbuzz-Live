@@ -38,9 +38,11 @@ export type HubEvent =
   | {
       type: 'innings_summary';
       matchId: string;
+      matchCycle: number;
       innings: 1 | 2;
       highlights: string[];
       summaryText: string;
+      source: 'deterministic' | 'groq' | 'gemini';
     }
   | {
       type: 'match_state';

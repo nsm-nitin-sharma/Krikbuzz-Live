@@ -60,9 +60,9 @@ export class SummaryService {
       const res = await this.aiRouter.complete({
         tier: 'smart',
         jsonMode: true,
-        maxTokens: 200,
+        maxTokens: 320,
         temperature: 0.2,
-        timeoutMs: 3500,
+        timeoutMs: 10000,
         system:
           'Summarize this cricket innings using ONLY the provided facts JSON. Return strictly JSON: {"highlights": [string, string, string], "summaryText": string}. Exactly 3 short factual highlights. Never invent numbers, shots, or events. No exclamation marks or emojis.',
         user: JSON.stringify({
@@ -81,7 +81,8 @@ export class SummaryService {
 
       if (res) {
         try {
-          const parsed = JSON.parse(res.text) as {
+          const rawJson = res.text.replace(/^```(?:json)?\s*|\s*```$/gi, '').trim();
+          const parsed = JSON.parse(rawJson) as {
             highlights?: unknown;
             summaryText?: unknown;
           };
@@ -114,9 +115,11 @@ export class SummaryService {
     await this.eventBus.publish({
       type: 'innings_summary',
       matchId: params.matchId,
+      matchCycle: saved.matchCycle,
       innings: params.innings,
       highlights: saved.highlights,
       summaryText: saved.summaryText,
+      source: saved.source,
     });
 
     return saved;

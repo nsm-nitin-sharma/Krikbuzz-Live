@@ -20,6 +20,14 @@ const SUGGESTIONS = [
   'How many boundaries so far?',
 ];
 
+interface QaTurn {
+  id: string;
+  question: string;
+  answer: string;
+  refused: boolean;
+  source: string;
+}
+
 export function AskMatchPanel({
   matchId,
   token,
@@ -28,8 +36,9 @@ export function AskMatchPanel({
 }: AskMatchPanelProps) {
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
+  const [history, setHistory] = useState<QaTurn[]>([]);
   const [rawAnswer, setRawAnswer] = useState('');
-  const [meta, setMeta] = useState<{ refused: boolean; source: string } | null>(null);
+  const [meta, setMeta] = useState<{ refused: boolean; source: string; question: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const streamedAnswer = useStreamingText(rawAnswer, 4);
@@ -55,7 +64,18 @@ export function AskMatchPanel({
     try {
       const res = await api.askMatch(matchId, clean, token);
       setRawAnswer(res.answer);
-      setMeta({ refused: res.refused, source: res.source });
+      setMeta({ refused: res.refused, source: res.source, question: clean });
+      setHistory((prev) => [
+        ...prev.slice(-3),
+        {
+          id: `${Date.now()}`,
+          question: clean,
+          answer: res.answer,
+          refused: res.refused,
+          source: res.source,
+        },
+      ]);
+      setQuestion('');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not fetch answer.');
     } finally {
@@ -148,20 +168,28 @@ export function AskMatchPanel({
 
       {asking ? (
         <div className="skeleton" style={{ width: '78%' }} />
-      ) : streamedAnswer ? (
-        <div
-          className={meta?.refused ? 'banner banner--warn' : 'summary-band'}
-          style={{ flexDirection: 'column', alignItems: 'flex-start' }}
-          aria-live="polite"
-        >
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--color-ink)', lineHeight: 1.55 }}>
-            {streamedAnswer}
-          </p>
-          {meta ? (
-            <span className="meta-text mono" style={{ marginTop: 6, fontSize: 11 }}>
-              {meta.refused ? 'Out of scope · Refused safely' : `Verified · ${meta.source}`}
-            </span>
-          ) : null}
+      ) : history.length > 0 ? (
+        <div className="qa-thread" aria-live="polite">
+          {[...history].reverse().map((turn, idx) => {
+            const isLatest = idx === 0;
+            const displayed = isLatest && streamedAnswer ? streamedAnswer : turn.answer;
+            return (
+              <div
+                key={turn.id}
+                className={turn.refused ? 'qa-turn qa-turn--warn' : 'qa-turn'}
+              >
+                <p className="qa-q">{turn.question}</p>
+                <p className="qa-a">{displayed}</p>
+                <span className="meta-text mono" style={{ fontSize: 11 }}>
+                  {turn.refused ? 'Out of scope · Refused safely' : `Verified · ${turn.source}`}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      ) : meta ? (
+        <div className={meta.refused ? 'banner banner--warn' : 'summary-band'} aria-live="polite">
+          <p style={{ margin: 0, fontSize: 14 }}>{streamedAnswer}</p>
         </div>
       ) : null}
     </>

@@ -9,7 +9,8 @@ import type { MatchService } from './matchService.js';
  */
 export class CommentaryService {
   private lastCallMs = 0;
-  private readonly minIntervalMs = 2000; // Free-tier RPM protection
+  private inFlight = 0;
+  private readonly minIntervalMs = 4000; // Free-tier RPM protection
 
   constructor(
     private readonly aiRouter: AiRouter,
@@ -20,14 +21,20 @@ export class CommentaryService {
     if (!this.aiRouter.hasAnyProvider()) return;
 
     const now = Date.now();
-    // Always prioritize wickets & boundaries; throttle routine dots if rapid stepping
+    // Always prioritize wickets & boundaries; throttle routine dots to respect free-tier RPM
     const isHighlight = ball.isWicket || ball.runsBatter >= 4;
+    if (this.inFlight >= (isHighlight ? 3 : 2)) return;
     if (!isHighlight && now - this.lastCallMs < this.minIntervalMs) {
       return;
     }
     this.lastCallMs = now;
+    this.inFlight += 1;
 
-    void this.generateAndPush(ball, scorecard).catch(() => undefined);
+    void this.generateAndPush(ball, scorecard)
+      .catch(() => undefined)
+      .finally(() => {
+        this.inFlight = Math.max(0, this.inFlight - 1);
+      });
   }
 
   private async generateAndPush(ball: BallEvent, scorecard: InningsScorecard): Promise<void> {
@@ -47,11 +54,11 @@ export class CommentaryService {
 
     const res = await this.aiRouter.complete({
       tier: 'fast',
-      maxTokens: 60,
+      maxTokens: 80,
       temperature: 0.3,
-      timeoutMs: 2200,
+      timeoutMs: 9000,
       system:
-        'Write exactly ONE crisp, factual broadcast cricket commentary sentence (max 22 words). Use ONLY the JSON delivery facts provided. Never invent shot types, speeds, stadium atmosphere, player history, or future events. No exclamation marks or emojis.',
+        'Write exactly ONE crisp, factual broadcast cricket commentary sentence (max 22 words). Use ONLY the JSON delivery facts provided. Use player names exactly as spelled in the JSON; never expand initials. Never invent shot types, speeds, stadium atmosphere, player history, or future events. No exclamation marks or emojis.',
       user: JSON.stringify(facts),
     });
 

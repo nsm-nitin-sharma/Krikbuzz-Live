@@ -28,6 +28,7 @@ import { FanChatPanel } from './FanChatPanel';
 import { AskMatchPanel } from './AskMatchPanel';
 import { AuthSheet } from './AuthSheet';
 import { AdminDrawer } from './AdminDrawer';
+import { PlayerDrawer, type SelectedPlayer } from './PlayerDrawer';
 
 type ViewMode = 'live' | 'scorecard' | 'predict' | 'pressbox';
 type CompanionTab = 'predict' | 'chat' | 'ask';
@@ -63,6 +64,9 @@ export function MatchCentre() {
   const [view, setView] = useState<ViewMode>('live');
   const [companionTab, setCompanionTab] = useState<CompanionTab>('predict');
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
+  const [selectedPlayer, setSelectedPlayer] = useState<SelectedPlayer | null>(null);
+  const [stageScrolledOut, setStageScrolledOut] = useState(false);
+  const [cinemaMode, setCinemaMode] = useState(false);
 
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -121,6 +125,20 @@ export function MatchCentre() {
   }, [activeMatchId]);
 
   useEffect(() => {
+    const el = document.getElementById('stadium-stage-anchor');
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const obs = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (entry) setStageScrolledOut(!entry.isIntersecting);
+      },
+      { threshold: 0.15 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [stream.match?.id, stream.loading]);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) {
@@ -135,6 +153,18 @@ export function MatchCentre() {
         setTheme(next);
         document.documentElement.setAttribute('data-mode', next);
         localStorage.setItem('krikbuzz-theme', next);
+      } else if (e.key === 'm' || e.key === 'M') {
+        setSoundEnabled((s) => !s);
+      } else if (e.key === 'f' || e.key === 'F') {
+        setCinemaMode((c) => !c);
+      } else if (e.key === '1') {
+        setView('live');
+      } else if (e.key === '2') {
+        setView('scorecard');
+      } else if (e.key === '3') {
+        setView('predict');
+      } else if (e.key === '4') {
+        setView('pressbox');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -230,12 +260,27 @@ export function MatchCentre() {
       <div className="arena-canvas">
         {/* Floating Header with Sliding Pill Nav Island */}
         <header className="floating-header">
-          <div className="brand-chip">
+          <button
+            type="button"
+            className={`brand-chip${stageScrolledOut && stream.match ? ' brand-chip--live' : ''}`}
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            title={stageScrolledOut ? 'Jump to live scoreboard' : 'Krikbuzz Live'}
+          >
             <span style={{ color: 'var(--color-ink)', display: 'inline-flex' }}>
               <StumpsMark />
             </span>
-            <span className="brand-name">Krikbuzz</span>
-          </div>
+            {stageScrolledOut && stream.match ? (
+              <span className="brand-live-score mono">
+                {stream.match.scorecard.battingTeam}{' '}
+                <strong>
+                  {stream.match.scorecard.runs}/{stream.match.scorecard.wickets}
+                </strong>{' '}
+                <span className="brand-live-ov">({stream.match.scorecard.overs})</span>
+              </span>
+            ) : (
+              <span className="brand-name">Krikbuzz</span>
+            )}
+          </button>
 
           <nav className="nav-island" aria-label="Workspace views">
             <span
@@ -266,6 +311,7 @@ export function MatchCentre() {
               onClick={() => setSoundEnabled((s) => !s)}
               aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
               aria-pressed={soundEnabled}
+              title="Toggle sound (M)"
             >
               {soundEnabled ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
             </button>
@@ -329,7 +375,7 @@ export function MatchCentre() {
           ))}
         </div>
 
-        {/* Centerpiece: Cinema Twilight Stadium Stage */}
+        {/* Centerpiece: Live Floodlit Broadcast Arena */}
         <ScoreboardHeader
           match={stream.match}
           balls={stream.balls}
@@ -338,6 +384,8 @@ export function MatchCentre() {
           connection={stream.connection}
           lastSeq={stream.lastSeq}
           offlineSavedAt={stream.offlineSavedAt}
+          cinemaMode={cinemaMode}
+          onToggleCinema={() => setCinemaMode((c) => !c)}
           onSelectBall={jumpToBall}
         />
 
@@ -348,6 +396,7 @@ export function MatchCentre() {
               <BallFeed
                 balls={stream.balls}
                 summaries={stream.summaries}
+                matchCycle={stream.match?.matchCycle}
                 loading={stream.loading}
                 error={stream.error}
                 selectedSeq={selectedSeq}
@@ -391,6 +440,7 @@ export function MatchCentre() {
                     <FanChatPanel
                       matchId={activeMatchId}
                       messages={stream.chat}
+                      balls={stream.balls}
                       token={token}
                       onRequireAuth={() => setAuthOpen(true)}
                       onMessageSent={(msg) =>
@@ -412,7 +462,12 @@ export function MatchCentre() {
               </aside>
             </div>
           ) : view === 'scorecard' ? (
-            <ScorecardPanel match={stream.match} balls={stream.balls} onSelectBall={jumpToBall} />
+            <ScorecardPanel
+              match={stream.match}
+              balls={stream.balls}
+              onSelectBall={jumpToBall}
+              onSelectPlayer={setSelectedPlayer}
+            />
           ) : view === 'predict' ? (
             <PredictionsPanel
               match={stream.match}
@@ -425,6 +480,7 @@ export function MatchCentre() {
               <FanChatPanel
                 matchId={activeMatchId}
                 messages={stream.chat}
+                balls={stream.balls}
                 token={token}
                 onRequireAuth={() => setAuthOpen(true)}
                 onMessageSent={(msg) =>
@@ -443,8 +499,13 @@ export function MatchCentre() {
         </div>
       </div>
 
-      {/* Mobile Floating Pill Dock */}
+      {/* Mobile Floating Pill Dock with Sliding Active Thumb */}
       <nav className="mobile-dock" aria-label="Mobile navigation">
+        <span
+          className="mobile-dock-thumb"
+          aria-hidden="true"
+          style={{ transform: `translateX(${Math.max(0, navIndex) * 100}%)` }}
+        />
         <button
           type="button"
           className="mobile-dock-btn"
@@ -493,6 +554,13 @@ export function MatchCentre() {
       </div>
 
       <AuthSheet open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={handleAuthSuccess} />
+      <PlayerDrawer
+        player={selectedPlayer}
+        match={stream.match}
+        balls={stream.balls}
+        onClose={() => setSelectedPlayer(null)}
+        onSelectBall={jumpToBall}
+      />
       {user?.role === 'admin' && token ? (
         <AdminDrawer open={adminOpen} matchId={activeMatchId} token={token} onClose={() => setAdminOpen(false)} />
       ) : null}

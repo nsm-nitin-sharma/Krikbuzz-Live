@@ -24,6 +24,7 @@ interface ProviderState {
 }
 
 const COOLDOWN_MS = 30_000;
+const TRANSIENT_COOLDOWN_MS = 15_000;
 
 /**
  * Zero-cost resilient AI router across Groq & Google Gemini free tiers.
@@ -31,6 +32,7 @@ const COOLDOWN_MS = 30_000;
  * Includes per-provider circuit breaker so 429/timeout blips failover seamlessly.
  */
 export class AiRouter {
+  private readonly preferredProvider: 'auto' | 'groq' | 'gemini';
   private readonly groqKey: string | undefined;
   private readonly groqFastModel: string;
   private readonly groqSmartModel: string;
@@ -45,7 +47,8 @@ export class AiRouter {
   constructor(config: Pick<
     AppConfig,
     'GROQ_API_KEY' | 'GROQ_FAST_MODEL' | 'GROQ_SMART_MODEL' | 'GEMINI_API_KEY' | 'GEMINI_MODEL'
-  >) {
+  > & { LLM_PROVIDER?: 'auto' | 'groq' | 'gemini' }) {
+    this.preferredProvider = config.LLM_PROVIDER ?? 'auto';
     this.groqKey = config.GROQ_API_KEY?.trim() || undefined;
     this.groqFastModel = config.GROQ_FAST_MODEL;
     this.groqSmartModel = config.GROQ_SMART_MODEL;
@@ -68,18 +71,26 @@ export class AiRouter {
     this.state[provider].cooldownUntil = 0;
   }
 
-  private recordFailure(provider: 'groq' | 'gemini', status?: number): void {
+  private recordFailure(provider: 'groq' | 'gemini', status?: number, detail?: string): void {
     const s = this.state[provider];
     s.consecutiveFailures += 1;
-    if (status === 429 || s.consecutiveFailures >= 2) {
+    const isHardStop = status === 401 || status === 403 || status === 404 || status === 429;
+    if (isHardStop) {
       s.cooldownUntil = Date.now() + COOLDOWN_MS;
+    } else if (s.consecutiveFailures >= 3) {
+      s.cooldownUntil = Date.now() + TRANSIENT_COOLDOWN_MS;
     }
+    console.warn(
+      `[AiRouter] ${provider} failed (${status ?? detail ?? 'unknown'}, streak=${s.consecutiveFailures}${Date.now() < s.cooldownUntil ? ', cooldown active' : ''})`,
+    );
   }
 
   async complete(req: AiCompletionRequest): Promise<AiCompletionResult | null> {
     const tier = req.tier ?? 'fast';
     const providers: Array<'groq' | 'gemini'> =
-      tier === 'fast' ? ['groq', 'gemini'] : ['groq', 'gemini'];
+      this.preferredProvider === 'gemini'
+        ? ['gemini', 'groq']
+        : ['groq', 'gemini'];
 
     for (const provider of providers) {
       if (!this.isAvailable(provider)) continue;
@@ -130,14 +141,14 @@ export class AiRouter {
       };
       const text = data.choices?.[0]?.message?.content?.trim();
       if (!text) {
-        this.recordFailure('groq');
+        this.recordFailure('groq', undefined, 'empty_response');
         return null;
       }
 
       this.recordSuccess('groq');
       return { text, source: 'groq' };
-    } catch {
-      this.recordFailure('groq');
+    } catch (err) {
+      this.recordFailure('groq', undefined, err instanceof Error ? err.name : 'fetch_error');
       return null;
     }
   }
@@ -162,7 +173,7 @@ export class AiRouter {
             ...(req.jsonMode ? { responseMimeType: 'application/json' } : {}),
           },
         }),
-        signal: AbortSignal.timeout(req.timeoutMs ?? 3000),
+        signal: AbortSignal.timeout(req.timeoutMs ?? 9000),
       });
 
       if (!response.ok) {
@@ -175,14 +186,14 @@ export class AiRouter {
       };
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (!text) {
-        this.recordFailure('gemini');
+        this.recordFailure('gemini', undefined, 'empty_response');
         return null;
       }
 
       this.recordSuccess('gemini');
       return { text, source: 'gemini' };
-    } catch {
-      this.recordFailure('gemini');
+    } catch (err) {
+      this.recordFailure('gemini', undefined, err instanceof Error ? err.name : 'fetch_error');
       return null;
     }
   }

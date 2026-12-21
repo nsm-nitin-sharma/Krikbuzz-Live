@@ -1,5 +1,5 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "Sculpted porcelain & obsidian stadium arena with interactive ball scrubber" · vibe: serene gallery light, cinema turf stage, tactile cricket spheres · modes: light+dark · v3.0.0 */
-/* critique: Floating pill nav, airy 1280px canvas, cinema twilight viewport with circular over-ring and tactile ball spheres, calm vertical commentary timeline + sculpted companion */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "Living Floodlit Broadcast Arena with interactive pitch outcome visualizer, shattering stumps, crowd pulse, and match-synced wall" · vibe: immersive twilight broadcast, tactical turf precision, tactile foley · modes: light+dark · v5.0.0 */
+/* critique: 3-column broadcast arena (Barlow Condensed scorebug + interactive SVG pitch trajectory + crease duel & live crowd reaction rail), moment slam banners, theater mode, match-synced stadium wall, and rolling analyst booth Q&A */
 
 :root {
   /* === Light Mode Default: Gallery Porcelain === */
@@ -62,9 +62,19 @@
   --color-six-tint: rgba(153, 101, 11, 0.1);
   --color-warning: #8e5f09;
   --color-warning-tint: rgba(184, 130, 29, 0.12);
+  --color-mood-four: rgba(11, 93, 138, 0.34);
+  --color-mood-six: rgba(236, 192, 91, 0.28);
+  --color-mood-wicket: rgba(180, 35, 35, 0.38);
+  --color-pitch-turf-in: rgba(16, 78, 52, 0.85);
+  --color-pitch-turf-out: rgba(9, 44, 30, 0.88);
+  --color-pitch-rope: rgba(245, 246, 243, 0.48);
+  --color-pitch-line: rgba(245, 246, 243, 0.32);
+  --color-pitch-clay: rgba(176, 148, 108, 0.54);
+  --color-pitch-glass: rgba(7, 18, 14, 0.56);
 
   /* Typography */
   --font-display: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
+  --font-broadcast: var(--font-barlow-condensed), system-ui, sans-serif;
   --font-body: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
 
@@ -244,17 +254,58 @@ textarea {
   z-index: 40;
 }
 
+/* Soft paper veil behind floating pills so scrolled match pills never clash */
+.floating-header::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 74px;
+  background: linear-gradient(180deg, var(--color-paper) 58%, transparent 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
 .brand-chip {
   height: 44px;
   padding: 0 var(--space-4) 0 var(--space-3);
+  border: none;
   border-radius: var(--radius-pill);
-  background-color: var(--color-glass);
+  background-color: var(--color-paper-2);
   backdrop-filter: blur(20px) saturate(160%);
   box-shadow: var(--shadow-pill), inset 0 1px 0 var(--color-rim);
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.brand-chip:active {
+  transform: scale(0.97);
+}
+
+.brand-chip--live {
+  background-color: var(--color-stage);
+  color: var(--color-stage-ink);
+  box-shadow: var(--shadow-pill);
+}
+
+.brand-live-score {
+  font-size: 13px;
+  color: var(--color-stage-ink);
+  letter-spacing: -0.01em;
+}
+
+.brand-live-score strong {
+  font-weight: 600;
+}
+
+.brand-live-ov {
+  color: var(--color-stage-ink-2);
+  font-size: 12px;
 }
 
 .brand-name {
@@ -387,10 +438,10 @@ textarea {
   height: 36px;
   padding: 0 var(--space-4);
   margin-left: 2px;
-  border: none;
+  border: 1px solid var(--color-rule-strong);
   border-radius: var(--radius-pill);
-  background-color: var(--color-ink);
-  color: var(--color-paper-2);
+  background-color: var(--color-paper-3);
+  color: var(--color-ink);
   font-size: 13px;
   font-weight: 500;
   display: inline-flex;
@@ -398,11 +449,14 @@ textarea {
   gap: var(--space-2);
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+  transition: background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    transform var(--dur-micro) var(--ease-out);
 }
 
 .dock-cta:hover {
-  background-color: var(--color-ink-2);
+  background-color: var(--color-paper-2);
+  border-color: var(--color-ink-2);
 }
 
 .dock-cta:active {
@@ -455,9 +509,11 @@ textarea {
 
 .match-pill--active,
 .match-pill--active:hover {
-  background-color: var(--color-stage);
-  border-color: var(--color-stage);
-  color: var(--color-stage-ink);
+  background-color: var(--color-paper-2);
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+  font-weight: 600;
+  box-shadow: var(--shadow-card);
 }
 
 .match-pill-score {
@@ -480,7 +536,7 @@ textarea {
 }
 
 .match-pill--active .status-dot--live {
-  background-color: var(--color-six-light);
+  background-color: var(--color-accent);
 }
 
 /* ============================================================
@@ -513,6 +569,30 @@ textarea {
   background:
     linear-gradient(180deg, var(--color-stage-scrim-t) 0%, var(--color-stage-scrim-u) 46%, var(--color-stage-scrim-b) 100%),
     linear-gradient(90deg, var(--color-stage-scrim-l) 0%, var(--color-stage-scrim-m) 54%, var(--color-stage-scrim-r) 100%);
+}
+
+/* Ambient reactive mood scrim on live boundaries & wickets */
+.stage-mood {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 520ms var(--ease-out);
+}
+
+.stage-mood--four {
+  opacity: 1;
+  background: radial-gradient(circle at 18% 45%, var(--color-mood-four), transparent 68%);
+}
+
+.stage-mood--six {
+  opacity: 1;
+  background: radial-gradient(circle at 18% 45%, var(--color-mood-six), transparent 68%);
+}
+
+.stage-mood--wicket {
+  opacity: 1;
+  background: radial-gradient(circle at 18% 45%, var(--color-mood-wicket), transparent 72%);
 }
 
 /* Etched inner bezel rim */
@@ -722,6 +802,63 @@ textarea {
   background-color: var(--color-stage-rim);
 }
 
+.crease-partnership {
+  font-size: 12px;
+  padding-top: 2px;
+  opacity: 0.9;
+}
+
+/* Chase Tension Bar (CRR vs RRR in Innings 2) */
+.chase-bar-wrap {
+  max-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.chase-bar-track {
+  position: relative;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-stage-rim);
+}
+
+.chase-marker-lane {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: transform 360ms var(--ease-out);
+}
+
+.chase-marker-dot {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  border-radius: var(--radius-pill);
+  transform: translate(-50%, -50%);
+}
+
+.chase-marker-dot--req {
+  width: 8px;
+  height: 8px;
+  background-color: var(--color-six-light);
+  box-shadow: 0 0 0 2px var(--color-stage);
+}
+
+.chase-marker-dot--cur {
+  width: 10px;
+  height: 10px;
+  background-color: var(--color-stage-ink);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}
+
+.chase-bar-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--color-stage-ink-2);
+}
+
 /* Sculpted Ceramic / Leather Ball Spheres */
 .sphere-row {
   display: flex;
@@ -828,8 +965,32 @@ textarea {
     background-color var(--dur-micro) var(--ease-out);
 }
 
-.scrub-pip:hover {
-  transform: scale(1.6);
+.scrub-unit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.scrub-divider {
+  width: 1px;
+  height: 12px;
+  margin: 0 2px;
+  background-color: var(--color-stage-rim);
+}
+
+.scrub-pip:hover,
+.scrub-pip--active {
+  transform: scale(1.65);
+}
+
+.scrub-readout {
+  font-size: 11px;
+  color: var(--color-stage-ink-2);
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+.scrub-readout--live {
+  color: var(--color-stage-ink);
 }
 
 .scrub-pip--four {
@@ -1022,6 +1183,59 @@ textarea {
   height: 44px;
   pointer-events: none;
   background: linear-gradient(180deg, transparent 0%, var(--color-paper-2) 100%);
+}
+
+.feed-jump-live {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-ink);
+  color: var(--color-paper-2);
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+  box-shadow: var(--shadow-pill);
+  animation: view-settle 220ms var(--ease-spring);
+}
+
+.feed-score-pill {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink);
+  background-color: var(--color-paper-3);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-tag);
+}
+
+.feed-prose {
+  margin: var(--space-1) 0 0 0;
+  font-size: 14px;
+  color: var(--color-ink-2);
+  line-height: 1.5;
+}
+
+.commentary-morph {
+  animation: commentary-settle 340ms var(--ease-out);
+}
+
+@keyframes commentary-settle {
+  from {
+    opacity: 0.35;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .timeline-list {
@@ -1469,6 +1683,12 @@ textarea {
 
 .meter-zone {
   border-right: 1px solid var(--color-paper-2);
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.meter-zone--picked {
+  background-color: var(--color-accent-tint);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }
 
 .meter-zone:last-child {
@@ -1491,6 +1711,112 @@ textarea {
   font-variant-numeric: tabular-nums;
   color: var(--color-muted);
   margin-top: var(--space-1);
+}
+
+.meter-lbl--picked {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.receipt-banner {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-tag);
+  border: 1px solid var(--color-rule-strong);
+  background-color: var(--color-paper);
+  font-size: 12px;
+  color: var(--color-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  animation: view-settle 280ms var(--ease-spring);
+}
+
+.receipt-banner--exact {
+  background-color: var(--color-accent-tint);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.receipt-banner--near {
+  background-color: var(--color-six-tint);
+  border-color: var(--color-six);
+  color: var(--color-six);
+}
+
+/* Ball Outcome Fingerprint Strip (Scorecard) */
+.fingerprint-wrap {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.fingerprint-bar {
+  display: flex;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  gap: 2px;
+}
+
+.fp-seg {
+  min-width: 6px;
+}
+
+.fp-seg--dot { background-color: var(--color-paper-3); }
+.fp-seg--rot { background-color: var(--color-accent); }
+.fp-seg--four { background-color: var(--color-four); }
+.fp-seg--six { background-color: var(--color-six-light); }
+.fp-seg--ext { background-color: var(--color-muted); }
+.fp-seg--wkt { background-color: var(--color-wicket); }
+
+.fingerprint-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+.fp-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.fp-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 3px;
+}
+
+/* Clickable Scorecard Rows */
+.clickable-row {
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out);
+}
+
+.clickable-row:hover td {
+  background-color: var(--color-paper);
+}
+
+.clickable-row:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.row-chevron {
+  color: var(--color-muted);
+  opacity: 0;
+  transition: opacity var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.clickable-row:hover .row-chevron,
+.clickable-row:focus-visible .row-chevron {
+  opacity: 1;
+  transform: translateX(2px);
 }
 
 /* Scorecard Table with Micro Run-Share Bars */
@@ -1712,7 +2038,7 @@ textarea {
   border-bottom: none;
 }
 
-/* Mobile Floating Bottom Dock */
+/* Mobile Floating Bottom Dock with Sliding Pill */
 .mobile-dock {
   position: fixed;
   bottom: var(--space-3);
@@ -1735,7 +2061,22 @@ textarea {
   }
 }
 
+.mobile-dock-thumb {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: var(--space-1);
+  width: calc((100% - 8px) / 4);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-ink);
+  transition: transform 280ms var(--ease-spring);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .mobile-dock-btn {
+  position: relative;
+  z-index: 1;
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -1748,11 +2089,171 @@ textarea {
   font-size: 11px;
   font-weight: 500;
   cursor: pointer;
+  transition: color 200ms var(--ease-out), transform var(--dur-micro) var(--ease-out);
+}
+
+.mobile-dock-btn:active {
+  transform: scale(0.95);
 }
 
 .mobile-dock-btn[aria-current="page"] {
-  background-color: var(--color-ink);
   color: var(--color-paper-2);
+}
+
+/* Player Match Card Side Drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background-color: var(--color-backdrop);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.player-drawer {
+  width: min(420px, 100%);
+  height: 100%;
+  background-color: var(--color-paper-2);
+  box-shadow: var(--shadow-float);
+  padding: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  overflow-y: auto;
+  animation: drawer-in 280ms var(--ease-spring);
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-rule);
+}
+
+.drawer-title {
+  margin: 2px 0 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: var(--color-ink);
+}
+
+.drawer-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.drawer-stat {
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background-color: var(--color-paper);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-stat-val {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.drawer-section {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+}
+
+.drawer-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.drawer-bar-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 12px;
+}
+
+.drawer-bar-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-paper-3);
+  overflow: hidden;
+}
+
+.drawer-bar-fill {
+  height: 100%;
+  background-color: var(--color-accent);
+  transform-origin: left center;
+  border-radius: var(--radius-pill);
+}
+
+.drawer-bar-val {
+  text-align: right;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.drawer-ball-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.drawer-ball-btn {
+  width: 100%;
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background-color: var(--color-paper);
+  padding: var(--space-2) var(--space-3);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+
+.drawer-ball-btn:hover {
+  background-color: var(--color-paper-2);
+  border-color: var(--color-rule-strong);
+}
+
+.drawer-ball-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.drawer-ball-copy {
+  margin: 2px 0 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* Skeleton */
@@ -1762,21 +2263,27 @@ textarea {
   background-color: var(--color-paper-3);
 }
 
-/* Toasts */
+/* Toasts (bottom-left on desktop so they never cover Ask AI / companion) */
 .toast-region {
   position: fixed;
+  left: var(--space-4);
   right: var(--space-4);
   bottom: 84px;
   z-index: 70;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-2);
-  max-width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
 }
 
 @media (min-width: 900px) {
   .toast-region {
+    left: var(--space-5);
+    right: auto;
     bottom: var(--space-5);
+    align-items: flex-start;
+    max-width: 360px;
   }
 }
 
@@ -1816,8 +2323,179 @@ textarea {
   .header-dock,
   .mobile-dock,
   .crease-glass,
-  .over-ring-box {
+  .over-ring-box,
+  .drawer-backdrop {
     background-color: var(--color-paper-2);
     backdrop-filter: none;
   }
+}
+
+/* Broadcast Typography, Theater Toggle & Moment Banner */
+.stadium-stage--cinema {
+  min-height: 440px;
+}
+
+.team-code {
+  font-family: var(--font-broadcast);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--color-stage-ink);
+}
+
+.broadcast-num {
+  font-family: var(--font-broadcast);
+  font-size: clamp(3.5rem, 6vw, 5.25rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 0.92;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema-btn {
+  height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-stage-rim);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-stage-glass);
+  color: var(--color-stage-ink);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+
+.cinema-btn:hover {
+  background-color: var(--color-pitch-glass);
+  border-color: var(--color-pitch-rope);
+}
+
+/* Broadcast Moment Slam Banner (Six / Four / Wicket) */
+.moment-slam {
+  position: absolute;
+  top: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: var(--space-2) var(--space-5);
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  pointer-events: none;
+  box-shadow: var(--shadow-float);
+  animation: slam-in 320ms var(--ease-spring);
+}
+
+@keyframes slam-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -12px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.moment-slam--six {
+  background-color: var(--color-six-light);
+  color: var(--color-six-dark-ink);
+}
+
+.moment-slam--four {
+  background-color: var(--color-four-light);
+  color: var(--color-stage);
+}
+
+.moment-slam--wicket {
+  background-color: var(--color-wicket);
+  color: var(--color-wicket-ink);
+}
+
+.moment-slam-word {
+  font-family: var(--font-broadcast);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.moment-slam-sub {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Match-Synced Stadium Wall Event Strips */
+.chat-event-strip {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-tag);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  background-color: var(--color-paper-3);
+  color: var(--color-ink-2);
+}
+
+.chat-event-strip--six {
+  background-color: var(--color-six-tint);
+  color: var(--color-six);
+}
+
+.chat-event-strip--four {
+  background-color: var(--color-four-tint);
+  color: var(--color-four);
+}
+
+.chat-event-strip--wicket {
+  background-color: var(--color-wicket-tint);
+  color: var(--color-wicket);
+}
+
+.chat-event-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Rolling Analyst Booth Q&A Thread */
+.qa-thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.qa-turn {
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent-tint);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.qa-turn--warn {
+  background-color: var(--color-warning-tint);
+}
+
+.qa-q {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.qa-a {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-ink);
+  line-height: 1.5;
 }

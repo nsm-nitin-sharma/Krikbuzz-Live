@@ -23,6 +23,7 @@ interface WsMessage {
   source?: 'deterministic' | 'groq' | 'gemini';
   message?: ChatMessage;
   leaderboard?: LeaderboardEntry[];
+  matchCycle?: number;
   innings?: 1 | 2;
   highlights?: string[];
   summaryText?: string;
@@ -48,8 +49,18 @@ export function useMatchStream(matchId: string, soundEnabled: boolean) {
   const [toasts, setToasts] = useState<StreamToast[]>([]);
 
   const lastSeqRef = useRef(0);
+  const matchCycleRef = useRef(0);
   const soundRef = useRef(soundEnabled);
   soundRef.current = soundEnabled;
+
+  const syncMatchCycle = useCallback((nextCycle: number) => {
+    if (matchCycleRef.current > 0 && nextCycle > matchCycleRef.current) {
+      setSummaries([]);
+    }
+    if (nextCycle > matchCycleRef.current) {
+      matchCycleRef.current = nextCycle;
+    }
+  }, []);
 
   const pushToast = useCallback((text: string) => {
     const id = `${Date.now()}-${Math.random()}`;
@@ -84,7 +95,9 @@ export function useMatchStream(matchId: string, soundEnabled: boolean) {
     setError(null);
     setConnection('connecting');
     lastSeqRef.current = 0;
+    matchCycleRef.current = 0;
     setLastSeq(0);
+    setSummaries([]);
 
     // Hydrate offline snapshot immediately so scorecard renders even without network
     const cached = loadOfflineSnapshot(matchId);
@@ -105,6 +118,7 @@ export function useMatchStream(matchId: string, soundEnabled: boolean) {
         if (!active) return;
         const found = matchRes.matches.find((m) => m.id === matchId) ?? null;
         if (found) {
+          syncMatchCycle(found.matchCycle);
           setMatch(found);
           setBalls(ballsRes.balls);
           const maxSeq = ballsRes.balls.reduce((m, b) => Math.max(m, b.seq), found.currentSeq);
@@ -154,18 +168,25 @@ export function useMatchStream(matchId: string, soundEnabled: boolean) {
         }
 
         if (msg.type === 'snapshot' && msg.match) {
+          syncMatchCycle(msg.match.matchCycle);
           setMatch(msg.match);
           setConnection('live');
           return;
         }
 
         if (msg.type === 'match_state' && msg.match) {
+          syncMatchCycle(msg.match.matchCycle);
           setMatch(msg.match);
           return;
         }
 
         if (msg.type === 'ball' && msg.ball) {
           const incoming = msg.ball;
+          if (msg.match) {
+            syncMatchCycle(msg.match.matchCycle);
+          } else {
+            syncMatchCycle(incoming.matchCycle);
+          }
           if (incoming.seq > lastSeqRef.current) {
             lastSeqRef.current = incoming.seq;
             setLastSeq(incoming.seq);
@@ -219,17 +240,21 @@ export function useMatchStream(matchId: string, soundEnabled: boolean) {
         }
 
         if (msg.type === 'innings_summary' && msg.highlights && msg.innings) {
+          const cycle = msg.matchCycle ?? matchCycleRef.current;
           const item: InningsSummaryItem = {
-            id: `${matchId}-${msg.innings}-${Date.now()}`,
+            id: `${matchId}-${cycle}-${msg.innings}-${Date.now()}`,
             matchId,
-            matchCycle: match?.matchCycle ?? 1,
+            matchCycle: cycle,
             innings: msg.innings,
             highlights: msg.highlights,
             summaryText: msg.summaryText ?? '',
-            source: 'deterministic',
+            source: msg.source ?? 'deterministic',
             createdAt: new Date().toISOString(),
           };
-          setSummaries((prev) => [item, ...prev.filter((s) => s.innings !== msg.innings)]);
+          setSummaries((prev) => [
+            item,
+            ...prev.filter((s) => !(s.matchCycle === cycle && s.innings === msg.innings)),
+          ]);
           pushToast(`Innings ${msg.innings} summary ready`);
         }
       };
