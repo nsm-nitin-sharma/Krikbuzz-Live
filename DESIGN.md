@@ -22,8 +22,13 @@ The locked design system for **Krikbuzz Live** — synthesizing Hallmark's non-n
 - **Theme:** Custom — *"Floodlit Pavilion & Broadcast Telemetry"*
 - **Modes:** Dark-first default (`floodlit` night stadium) with full Light mode parity (`daylight` test-match paper) via `[data-mode="light"]` / `[data-mode="dark"]` re-derived tokens.
 - **Component Libraries & MCP Discipline:**
-  - Use `lucide-react` exclusively for icons (`16px` or `18px`, `strokeWidth={1.5}`). Zero emoji icons.
-  - Reference `21st.dev` (`find`, `check`) for proven structural primitives (dialogs, drawers, virtualized lists, tabs) while stripping external styles to inherit our exact CSS custom properties.
+  - **Astryx Design System (`@astryxdesign/core` v0.7.31 / CLI v0.7.32 via global `astryx` MCP):** Primary free component/template/hook foundation — frame-first layout, dense data as edge-to-edge rows (`Table`, `List`/`Item` with dividers, never card-wrapped lists), `Badge` reserved for counts only (`StatusDot`/`Token` for status), semantic CSS tokens (`var(--color-*)`). High-value pre-built primitives identified from live MCP inspection:
+    - Templates: `dashboard-alert-rail` (always-on telemetry + independently scrolling rail), `ai-chat` / `ai-chat-landing` (*Ask the match* workspace).
+    - Chat & AI blocks/hooks: `ChatLayoutPanelChat`, `ChatMessageListShowcase`, `ChatMessageGhost`, `ChatMessageMetadataStatus`, `ChatLayoutScrollButton` (unread jump prompt), `useStreamingText` (RAF-smoothed AI answers with reduced-motion support), `useChatDictation` & `ChatDictationButton` (native Web Speech API for Bonus Voice *"Ask the match"*).
+    - Feedback: `Toast` / `useToast` (accessible live-region wicket/prediction alerts).
+    - Verification: Run `astryx doctor --built <dir>` before finalizing UI builds.
+  - **Icons:** `lucide-react` exclusively (`16px` or `18px`, `strokeWidth={1.5}`) for crisp consistency (zero emoji icons).
+  - **21st.dev (`find`, `check` via global `21st` MCP):** Reference for proven structural patterns and post-build UI quality checks, always stripping external colors/fonts to obey our tokens.
 
 ---
 

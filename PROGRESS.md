@@ -15,7 +15,7 @@
 
 ## Phase 0 — Governance, Design Language & Architecture
 - [x] Initialize GitHub remote (`origin` -> `nsm-nitin-sharma/Krikbuzz-Live`) with `main` and `AI` branches
-- [x] Read global UI/UX skills (`hallmark`, `unslop`, `apple-design`) & MCP guides (`21st`, `astryx`)
+- [x] Read global UI/UX skills (`hallmark`, `unslop`, `apple-design`) & actively inspect MCP servers (`astryx` tools: `theme_list`, `docs`, `build`, `search`; `21st` guide)
 - [x] Create `RULES.md` and `.agents/rules/krikbuzz.md` (engineering, security, zero-cost, anti-slop rules)
 - [x] Create `DESIGN.md` (locked Broadcast Telemetry & Floodlit Pavilion design system)
 - [x] Create `docs/ARCHITECTURE.md` (system design, zero-rupee infra, performance & security foresight matrix)

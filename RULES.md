@@ -82,12 +82,13 @@ These rules govern every line of code, configuration, and UI built in this repos
 ---
 
 ## 7. UI / UX Craft Rules (Zero AI Slop)
-All UI must obey `DESIGN.md` plus these strict invariants derived from Hallmark, Unslop, Apple Design, and 21st/Astryx standards:
-1. **No AI Slop:** Zero purple-to-blue gradients, zero glowing orbs/cards/pills, zero gradient text, zero emoji icons (`🔥`, `✨`, `🚀`), zero hype copy (`AI-powered`, `Supercharge`, `!!`), zero tracked-uppercase labels (`NAVIGATION`, `LIVE SCORE`). Use sentence case everywhere.
-2. **Token Discipline:** Every color, radius, spacing step (4px grid), typography scale, and motion curve must reference `DESIGN.md` tokens (`--color-*`, `--space-*`, `--radius-*`). No arbitrary `mt-[13px]` or inline hex codes.
-3. **Tabular Numerals:** Every score, over, run rate, sequence number, timer, and leaderboard point uses `font-variant-numeric: tabular-nums`.
-4. **4-State Completeness:** Every data-driven region implements **Loading** (shaped skeleton), **Empty** (clear context + next action), **Error** (actionable retry), and **Full** states.
-5. **Fluid, Accessible Motion:**
+All UI must obey `DESIGN.md` plus these strict invariants derived from **Astryx** (`@astryxdesign/core` MCP), **Hallmark Floor**, **Unslop**, **Apple Design**, and **21st.dev**:
+1. **No AI Slop:** Zero purple-to-blue gradients, zero glowing orbs/cards/pills, zero gradient text, zero emoji icons (`🔥`, `✨`, `🚀`), zero hype copy (`AI-powered`, `Supercharge`, `Magic`), zero tracked-uppercase labels (`NAVIGATION`, `LIVE SCORE`). Use sentence case everywhere.
+2. **Astryx Component Discipline:** Prefer semantic components, rows (`Table`, `List`/`Item` with dividers) over card-wrapped dense lists, `Badge` for counts only (`StatusDot`/`Token` for live status), controlled inputs (`value` + `onChange`), and `useChatDictation` / `useStreamingText` / `ChatLayoutScrollButton` where appropriate. Never invent props — verify with `astryx component <Name>` first.
+3. **Token Discipline:** Every color, radius, spacing step (4px grid), typography scale, and motion curve must reference `DESIGN.md` tokens (`--color-*`, `--space-*`, `--radius-*`). No arbitrary `mt-[13px]` or inline hex codes.
+4. **Tabular Numerals:** Every score, over, run rate, sequence number, timer, and leaderboard point uses `font-variant-numeric: tabular-nums`.
+5. **4-State Completeness:** Every data-driven region implements **Loading** (shaped skeleton), **Empty** (clear context + next action), **Error** (actionable retry), and **Full** states.
+6. **Fluid, Accessible Motion:**
    - Instant press feedback (`pointerdown`), `44px` minimum mobile touch targets, `:focus-visible` ring on every interactive control.
    - Animate `transform` and `opacity` only (`never transition: all`, never animate `width`/`height`/`top`/`left`).
    - Full `@media (prefers-reduced-motion: reduce)` support.
