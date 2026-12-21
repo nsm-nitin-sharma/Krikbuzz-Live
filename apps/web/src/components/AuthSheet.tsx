@@ -61,7 +61,7 @@ export function AuthSheet({ open, onClose, onAuthenticated }: AuthSheetProps) {
     >
       <div className="sheet">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 id="auth-sheet-title" className="section-title" style={{ fontSize: 18 }}>
+          <h2 id="auth-sheet-title" className="ledger-title" style={{ fontSize: 24 }}>
             {mode === 'login' ? 'Sign in' : 'Create fan account'}
           </h2>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Close">
@@ -69,11 +69,11 @@ export function AuthSheet({ open, onClose, onAuthenticated }: AuthSheetProps) {
           </button>
         </div>
 
-        <div className="sub-tabs" role="tablist" aria-label="Auth mode">
+        <div className="rule-tabs" role="tablist" aria-label="Auth mode">
           <button
             type="button"
             role="tab"
-            className="sub-tab"
+            className="rule-tab"
             aria-selected={mode === 'login'}
             onClick={() => {
               setMode('login');
@@ -85,7 +85,7 @@ export function AuthSheet({ open, onClose, onAuthenticated }: AuthSheetProps) {
           <button
             type="button"
             role="tab"
-            className="sub-tab"
+            className="rule-tab"
             aria-selected={mode === 'signup'}
             onClick={() => {
               setMode('signup');

@@ -1,11 +1,13 @@
 'use client';
 
-import type { MatchSummary } from '@krikbuzz/shared';
+import { useEffect, useState } from 'react';
+import type { BallEvent, MatchSummary } from '@krikbuzz/shared';
 import type { ConnectionState } from '@/hooks/useMatchStream';
-import { Wifi, WifiOff, RefreshCw } from 'lucide-react';
+import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 
 interface ScoreboardHeaderProps {
   match: MatchSummary | null;
+  latestBall: BallEvent | null;
   loading: boolean;
   connection: ConnectionState;
   lastSeq: number;
@@ -14,27 +16,59 @@ interface ScoreboardHeaderProps {
 
 export function ScoreboardHeader({
   match,
+  latestBall,
   loading,
   connection,
   lastSeq,
   offlineSavedAt,
 }: ScoreboardHeaderProps) {
+  const [flash, setFlash] = useState<{ kind: 'four' | 'six' | 'wicket'; label: string } | null>(null);
+
+  useEffect(() => {
+    if (!latestBall) return;
+    if (latestBall.isWicket) {
+      setFlash({
+        kind: 'wicket',
+        label: `Wicket · ${latestBall.striker} ${latestBall.wicketType} b ${latestBall.bowler}`,
+      });
+    } else if (latestBall.runsBatter === 6) {
+      setFlash({
+        kind: 'six',
+        label: `Six · ${latestBall.striker} clears the boundary off ${latestBall.bowler}`,
+      });
+    } else if (latestBall.runsBatter === 4) {
+      setFlash({
+        kind: 'four',
+        label: `Four · ${latestBall.striker} finds the rope off ${latestBall.bowler}`,
+      });
+    } else {
+      return;
+    }
+
+    const timer = setTimeout(() => setFlash(null), 2400);
+    return () => clearTimeout(timer);
+  }, [latestBall?.seq]);
+
   if (loading && !match) {
     return (
-      <section className="surface surface-pad scoreboard" aria-label="Loading live scoreboard">
-        <div className="skeleton" style={{ width: '40%' }} />
-        <div className="skeleton" style={{ width: '55%', height: 42 }} />
-        <div className="skeleton" style={{ width: '70%' }} />
+      <section className="pavilion-band" aria-label="Loading live scoreboard">
+        <div className="pavilion-inner">
+          <div className="pavilion-skeleton" style={{ width: '28%' }} />
+          <div className="pavilion-skeleton" style={{ width: '48%', height: 64 }} />
+          <div className="pavilion-skeleton" style={{ width: '65%' }} />
+        </div>
       </section>
     );
   }
 
   if (!match) {
     return (
-      <section className="surface surface-pad">
-        <p className="meta-text" style={{ margin: 0 }}>
-          No match data available yet.
-        </p>
+      <section className="pavilion-band">
+        <div className="pavilion-inner">
+          <p className="pavilion-sub" style={{ margin: 0 }}>
+            No match data available yet.
+          </p>
+        </div>
       </section>
     );
   }
@@ -42,136 +76,177 @@ export function ScoreboardHeader({
   const sc = match.scorecard;
   const activeBatters = sc.batters.filter((b) => !b.isOut).slice(-2);
   const currentBowler = sc.bowlers[sc.bowlers.length - 1];
-
   const legalInRibbon = sc.currentOverBalls.filter((b) => b.isLegal).length;
   const emptySlots = Math.max(0, 6 - legalInRibbon);
+  const displayOverNum = sc.currentOverStarted
+    ? sc.currentOver
+    : Math.max(1, sc.currentOver - (sc.legalBalls > 0 ? 1 : 0));
+  const overRuns = sc.oversSummary.find((o) => o.over === displayOverNum)?.runs ?? 0;
 
-  const chipClass =
+  const bandClass =
+    flash?.kind === 'wicket'
+      ? 'pavilion-band pavilion-band--wicket'
+      : flash?.kind === 'four'
+        ? 'pavilion-band pavilion-band--four'
+        : 'pavilion-band';
+
+  const statusClass =
     connection === 'live'
-      ? 'status-chip status-chip--live'
+      ? 'pavilion-status pavilion-status--live'
       : connection === 'replaying' || connection === 'connecting'
-        ? 'status-chip status-chip--warn'
-        : 'status-chip status-chip--err';
+        ? 'pavilion-status pavilion-status--warn'
+        : 'pavilion-status pavilion-status--err';
 
   const statusLabel =
     connection === 'live'
       ? `Live · #${lastSeq}`
       : connection === 'replaying'
-        ? `Catching up · #${lastSeq}`
+        ? `Syncing · #${lastSeq}`
         : connection === 'connecting'
           ? 'Connecting'
           : `Offline · #${lastSeq}`;
 
   return (
-    <section className="surface surface-pad scoreboard" aria-label="Live scoreboard">
-      <div className="scoreboard-top">
-        <div>
-          <p className="score-team-label">
-            <span>{sc.battingTeam}</span>
-            <span className="meta-text">vs {sc.bowlingTeam}</span>
-            <span className="meta-text">
-              Innings {match.currentInnings} of 2 · {match.oversPerInnings} ov
-            </span>
-          </p>
-          <p className="score-figure" aria-live="polite" aria-atomic="true">
-            {sc.runs}/{sc.wickets}
-            <span className="score-overs">({sc.overs})</span>
-          </p>
-          {match.resultText ? (
-            <p className="meta-text" style={{ margin: '6px 0 0 0', color: 'var(--color-ink)' }}>
-              {match.resultText}
-            </p>
-          ) : match.target !== null ? (
-            <p className="meta-text" style={{ margin: '6px 0 0 0' }}>
-              Target {match.target} · Need {Math.max(0, match.target - sc.runs)} from{' '}
-              {Math.max(0, match.oversPerInnings * 6 - sc.legalBalls)} balls
-            </p>
-          ) : match.status === 'innings_break' ? (
-            <p className="meta-text" style={{ margin: '6px 0 0 0' }}>
-              Innings break · Next innings starting shortly
-            </p>
-          ) : null}
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12 }}>
-          <span className={chipClass} role="status" aria-live="polite">
-            {connection === 'live' ? (
-              <Wifi size={14} strokeWidth={1.5} aria-hidden="true" />
-            ) : connection === 'offline' ? (
-              <WifiOff size={14} strokeWidth={1.5} aria-hidden="true" />
-            ) : (
-              <RefreshCw size={14} strokeWidth={1.5} aria-hidden="true" />
-            )}
-            <span>{statusLabel}</span>
-          </span>
-
-          <div className="score-metrics">
-            <div className="metric">
-              <span className="metric-label">Run rate</span>
-              <span className="metric-value">{sc.runRate.toFixed(2)}</span>
+    <section className={bandClass} aria-label="Live pavilion scoreboard">
+      <div className="pavilion-inner">
+        <div className="pavilion-grid">
+          {/* Monumental Left Score Block */}
+          <div>
+            <div className="pavilion-eyeline">
+              <span className={statusClass} role="status" aria-live="polite">
+                {connection === 'live' ? (
+                  <Wifi size={12} strokeWidth={1.75} aria-hidden="true" />
+                ) : connection === 'offline' ? (
+                  <WifiOff size={12} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <RefreshCw size={12} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>{statusLabel}</span>
+              </span>
+              <span>
+                Innings {match.currentInnings} of 2 · {match.oversPerInnings}-over simulation
+              </span>
             </div>
-            {match.target !== null && sc.legalBalls < match.oversPerInnings * 6 ? (
-              <div className="metric">
-                <span className="metric-label">Required</span>
-                <span className="metric-value">
-                  {(
-                    (Math.max(0, match.target - sc.runs) * 6) /
-                    Math.max(1, match.oversPerInnings * 6 - sc.legalBalls)
-                  ).toFixed(2)}
+
+            <div className="pavilion-score-row" aria-live="polite" aria-atomic="true">
+              <span className="pavilion-team">{sc.battingTeam}</span>
+              <span className="pavilion-runs">
+                {sc.runs}/{sc.wickets}
+              </span>
+              <span className="pavilion-overs">{sc.overs} ov</span>
+            </div>
+
+            {flash ? (
+              <div className={`moment-flash moment-flash--${flash.kind}`} role="status">
+                <span>{flash.label}</span>
+              </div>
+            ) : match.resultText ? (
+              <p className="pavilion-sub" style={{ color: 'var(--color-brass-bright)' }}>
+                {match.resultText}
+              </p>
+            ) : match.target !== null ? (
+              <p className="pavilion-sub">
+                Target <span className="mono">{match.target}</span> · Need{' '}
+                <span className="mono">{Math.max(0, match.target - sc.runs)}</span> from{' '}
+                <span className="mono">{Math.max(0, match.oversPerInnings * 6 - sc.legalBalls)}</span> balls
+              </p>
+            ) : match.status === 'innings_break' ? (
+              <p className="pavilion-sub" style={{ color: 'var(--color-brass-bright)' }}>
+                Innings break · Second innings resumes shortly
+              </p>
+            ) : (
+              <p className="pavilion-sub">
+                {sc.battingTeam} batting against {sc.bowlingTeam}
+              </p>
+            )}
+          </div>
+
+          {/* Right Crease Duel & Telemetry */}
+          <div className="pavilion-duel">
+            {activeBatters.map((b, i) => (
+              <div key={b.name} className="duel-row">
+                <span className={i === 0 ? 'duel-name' : 'duel-name duel-name--muted'}>
+                  {b.name}{i === 0 ? '*' : ''}
+                </span>
+                <span className="duel-stat">
+                  {b.runs} ({b.balls})
+                </span>
+              </div>
+            ))}
+            {currentBowler ? (
+              <div className="duel-row" style={{ marginTop: 2 }}>
+                <span className="duel-name--muted" style={{ fontSize: 13 }}>
+                  {currentBowler.name}
+                </span>
+                <span className="duel-stat" style={{ color: 'var(--color-brass-bright)' }}>
+                  {currentBowler.wickets}/{currentBowler.runsConceded} ({currentBowler.overs})
                 </span>
               </div>
             ) : null}
-            <div className="metric">
-              <span className="metric-label">Extras</span>
-              <span className="metric-value">{sc.extras.total}</span>
+
+            <div className="telemetry-strip">
+              <div className="telemetry-item">
+                <span className="telemetry-label">Run rate</span>
+                <span className="telemetry-val">{sc.runRate.toFixed(2)}</span>
+              </div>
+              {match.target !== null && sc.legalBalls < match.oversPerInnings * 6 ? (
+                <div className="telemetry-item">
+                  <span className="telemetry-label">Required</span>
+                  <span className="telemetry-val">
+                    {(
+                      (Math.max(0, match.target - sc.runs) * 6) /
+                      Math.max(1, match.oversPerInnings * 6 - sc.legalBalls)
+                    ).toFixed(2)}
+                  </span>
+                </div>
+              ) : null}
+              <div className="telemetry-item">
+                <span className="telemetry-label">This over</span>
+                <span className="telemetry-val">{overRuns} runs</span>
+              </div>
+              <div className="telemetry-item">
+                <span className="telemetry-label">Extras</span>
+                <span className="telemetry-val">{sc.extras.total}</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Signature Detail: Live Over Ribbon */}
-      <div className="over-ribbon-wrap">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <span className="meta-text mono">
-            Over {sc.currentOverStarted ? sc.currentOver : Math.max(1, sc.currentOver - (sc.legalBalls > 0 ? 1 : 0))}
-          </span>
-          <div className="over-ribbon" aria-label="Current over deliveries">
-            {sc.currentOverBalls.map((b) => (
-              <span
-                key={b.seq}
-                className={`ribbon-ball ribbon-enter ribbon-ball--${b.outcome}`}
-                title={`Ball #${b.seq}`}
-              >
-                {b.label}
-              </span>
-            ))}
-            {Array.from({ length: emptySlots }).map((_, idx) => (
-              <span key={`slot-${idx}`} className="ribbon-ball ribbon-ball--empty" aria-hidden="true">
-                ·
-              </span>
-            ))}
+        {/* Signature Live Over Disc Rail */}
+        <div className="pavilion-over-bar">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span className="mono" style={{ fontSize: 12, color: 'var(--color-pavilion-muted)' }}>
+              Over {displayOverNum}
+            </span>
+            <div className="over-ribbon" aria-label="Current over deliveries">
+              {sc.currentOverBalls.map((b) => (
+                <span
+                  key={b.seq}
+                  className={`ball-disc ribbon-enter ball-disc--${b.outcome}`}
+                  title={`Delivery #${b.seq}`}
+                >
+                  {b.label}
+                </span>
+              ))}
+              {Array.from({ length: emptySlots }).map((_, idx) => (
+                <span key={`slot-${idx}`} className="ball-disc ball-disc--empty" aria-hidden="true">
+                  ·
+                </span>
+              ))}
+            </div>
           </div>
+
+          <span className="mono" style={{ fontSize: 12, color: 'var(--color-pavilion-muted)' }}>
+            Cycle {match.matchCycle} · Seq #{lastSeq}
+          </span>
         </div>
 
-        <div className="meta-text" style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-          {activeBatters.map((b) => (
-            <span key={b.name} className="mono">
-              {b.name} {b.runs}({b.balls})
-            </span>
-          ))}
-          {currentBowler ? (
-            <span className="mono">
-              {currentBowler.name} {currentBowler.wickets}/{currentBowler.runsConceded} ({currentBowler.overs})
-            </span>
-          ) : null}
-        </div>
+        {offlineSavedAt ? (
+          <div className="banner banner--warn" role="status">
+            <span>Offline snapshot saved at {new Date(offlineSavedAt).toLocaleTimeString()}</span>
+          </div>
+        ) : null}
       </div>
-
-      {offlineSavedAt ? (
-        <div className="banner banner--warn" role="status">
-          <span>Showing cached offline scorecard saved at {new Date(offlineSavedAt).toLocaleTimeString()}</span>
-        </div>
-      ) : null}
     </section>
   );
 }

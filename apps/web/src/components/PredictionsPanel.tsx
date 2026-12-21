@@ -11,7 +11,11 @@ interface PredictionsPanelProps {
   onRequireAuth: () => void;
 }
 
-const BUCKETS: readonly PredictionBucket[] = ['0-5', '6-10', '11+'];
+const BUCKETS: ReadonlyArray<{ value: PredictionBucket; hint: string }> = [
+  { value: '0-5', hint: 'Tight over' },
+  { value: '6-10', hint: 'Balanced' },
+  { value: '11+', hint: 'Big over' },
+];
 
 export function PredictionsPanel({
   match,
@@ -45,10 +49,19 @@ export function PredictionsPanel({
 
   const sc = match.scorecard;
   const completedOvers = Math.floor(sc.legalBalls / 6);
+  const activeOverNum = sc.currentOverStarted
+    ? sc.currentOver
+    : Math.max(1, sc.currentOver - (sc.legalBalls > 0 ? 1 : 0));
+  const activeOverRuns = sc.oversSummary.find((o) => o.over === activeOverNum)?.runs ?? 0;
+  const meterRatio = Math.min(1, activeOverRuns / 16);
+
   const nextOpenOver = sc.currentOverStarted ? completedOvers + 2 : completedOvers + 1;
   const hasOpenOver = match.status !== 'completed' && nextOpenOver <= match.oversPerInnings;
   const existingForOpen = myPredictions.find(
     (p) => p.innings === match.currentInnings && p.over === nextOpenOver,
+  );
+  const activePick = myPredictions.find(
+    (p) => p.innings === match.currentInnings && p.over === activeOverNum,
   );
 
   async function handleSubmit() {
@@ -68,100 +81,137 @@ export function PredictionsPanel({
       setMyPredictions((prev) => [res.prediction, ...prev]);
       setFeedback({
         kind: 'ok',
-        text: `Locked ${selected} runs for Over ${nextOpenOver}. Exact hit earns 10 pts, adjacent earns 3.`,
+        text: `Locked ${selected} runs for Over ${nextOpenOver}. Exact earns 10 pts, adjacent 3 pts.`,
       });
     } catch (err) {
-      const msg = err instanceof ApiError ? err.message : 'Could not submit prediction.';
-      setFeedback({ kind: 'err', text: msg });
+      setFeedback({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Could not submit prediction.',
+      });
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <section className="surface surface-pad" aria-label="Over predictions and leaderboard">
-      <div className="section-header">
-        <h2 className="section-title">Over predictions</h2>
+    <section className="ledger-section" aria-label="Over predictions and leaderboard">
+      <div className="ledger-head">
+        <h2 className="ledger-title">Over predictor</h2>
         <span className="meta-text mono">
           {hasOpenOver ? `Inn ${match.currentInnings} · Over ${nextOpenOver}` : 'Closed'}
         </span>
       </div>
 
-      <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {!hasOpenOver ? (
-          <p className="meta-text" style={{ margin: 0 }}>
-            All overs for this innings are locked. Next prediction window opens with the next innings.
-          </p>
-        ) : existingForOpen ? (
-          <div className="banner banner--ok">
-            <span>
-              Prediction locked for Over {nextOpenOver}: <strong>{existingForOpen.bucket} runs</strong>
+      {/* Live Over Run-Bucket Visualizer */}
+      {sc.currentOverStarted ? (
+        <div style={{ paddingBottom: 8 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+            <span className="meta-text">
+              Live Over {activeOverNum} meter
+              {activePick ? ` · Your pick: ${activePick.bucket}` : ''}
+            </span>
+            <span className="meta-text mono" style={{ fontWeight: 600, color: 'var(--color-ink)' }}>
+              {activeOverRuns} runs
             </span>
           </div>
-        ) : (
-          <>
-            <p className="meta-text" style={{ margin: 0 }}>
-              Predict total runs in Over {nextOpenOver} (extras included). Locks on the first delivery.
-            </p>
-            <div className="bucket-grid" role="group" aria-label="Select runs bucket">
-              {BUCKETS.map((bucket) => (
-                <button
-                  key={bucket}
-                  type="button"
-                  className="bucket-btn"
-                  aria-pressed={selected === bucket}
-                  onClick={() => setSelected(bucket)}
-                >
-                  {bucket}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={submitting}
-              onClick={handleSubmit}
-            >
-              {token ? (submitting ? 'Locking...' : `Lock Over ${nextOpenOver} prediction`) : 'Sign in to predict'}
-            </button>
-          </>
-        )}
-
-        {feedback ? (
-          <div className={`banner ${feedback.kind === 'ok' ? 'banner--ok' : 'banner--err'}`} role="status">
-            <span>{feedback.text}</span>
+          <div className="meter-track" aria-hidden="true">
+            <div className="meter-zone" />
+            <div className="meter-zone" />
+            <div className="meter-zone" />
+            <div className="meter-fill" style={{ transform: `scaleX(${meterRatio})` }} />
           </div>
-        ) : null}
-
-        {myPredictions.length > 0 ? (
-          <div style={{ paddingTop: 8, borderTop: '1px solid var(--color-rule)' }}>
-            <div className="meta-text" style={{ marginBottom: 6 }}>Your picks</div>
-            <ul className="row-list">
-              {myPredictions.slice(0, 4).map((p) => (
-                <li key={p.id} className="row-item" style={{ padding: '6px 0', justifyContent: 'space-between' }}>
-                  <span className="mono" style={{ fontSize: 12 }}>
-                    I{p.innings}·Ov {p.over}: {p.bucket}
-                  </span>
-                  <span className="meta-text mono">
-                    {p.status === 'scored' ? `${p.actualRuns} runs · +${p.pointsAwarded} pts` : 'Locked'}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          <div className="meter-labels">
+            <span>0-5</span>
+            <span>6-10</span>
+            <span>11+</span>
           </div>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
-      {/* Live Leaderboard (strictly empty until real fans score points) */}
-      <div style={{ marginTop: 20 }}>
-        <div className="section-header" style={{ paddingBottom: 8 }}>
-          <h3 className="section-title" style={{ fontSize: 14 }}>Leaderboard</h3>
-          <span className="meta-text mono">{leaderboard.length}</span>
+      {/* Prediction Controls */}
+      {!hasOpenOver ? (
+        <p className="meta-text" style={{ margin: 0 }}>
+          All overs for this innings are locked. Next window opens with the next innings.
+        </p>
+      ) : existingForOpen ? (
+        <div className="banner banner--ok">
+          <span>
+            Locked for Over {nextOpenOver}: <strong>{existingForOpen.bucket} runs</strong>
+          </span>
+          <span className="mono" style={{ fontSize: 12 }}>10 / 3 pts</span>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <p className="meta-text" style={{ margin: 0 }}>
+            Predict total runs in Over {nextOpenOver} (extras count). Locks when ball 1 bowls.
+          </p>
+          <div className="bucket-grid" role="group" aria-label="Select runs bucket">
+            {BUCKETS.map((b) => (
+              <button
+                key={b.value}
+                type="button"
+                className="bucket-btn"
+                aria-pressed={selected === b.value}
+                onClick={() => setSelected(b.value)}
+              >
+                <strong>{b.value}</strong>
+                <span>{b.hint}</span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={submitting}
+            onClick={handleSubmit}
+          >
+            {token
+              ? submitting
+                ? 'Locking...'
+                : `Lock Over ${nextOpenOver} (${selected} runs)`
+              : 'Sign in to predict'}
+          </button>
+        </div>
+      )}
+
+      {feedback ? (
+        <div className={`banner ${feedback.kind === 'ok' ? 'banner--ok' : 'banner--err'}`} role="status">
+          <span>{feedback.text}</span>
+        </div>
+      ) : null}
+
+      {myPredictions.length > 0 ? (
+        <div style={{ paddingTop: 8, borderTop: '1px solid var(--color-rule)' }}>
+          <div className="meta-text" style={{ marginBottom: 4, fontWeight: 600 }}>Your picks</div>
+          <ul className="row-list">
+            {myPredictions.slice(0, 4).map((p) => (
+              <li
+                key={p.id}
+                className="row-item"
+                style={{ padding: '6px 0', justifyContent: 'space-between' }}
+              >
+                <span className="mono" style={{ fontSize: 12 }}>
+                  I{p.innings}·Ov {p.over}: {p.bucket}
+                </span>
+                <span className="meta-text mono">
+                  {p.status === 'scored' ? `${p.actualRuns} runs · +${p.pointsAwarded} pts` : 'Locked'}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {/* Live Leaderboard */}
+      <div style={{ marginTop: 12 }}>
+        <div className="ledger-head" style={{ borderBottomWidth: 1 }}>
+          <h3 className="ledger-title" style={{ fontSize: 18 }}>Leaderboard</h3>
+          <span className="meta-text mono">{leaderboard.length} ranked</span>
         </div>
 
         {leaderboard.length === 0 ? (
-          <p className="meta-text" style={{ margin: '12px 0 0 0' }}>
-            No scored predictions yet. Lock an upcoming over to take first place.
+          <p className="meta-text" style={{ margin: '10px 0 0 0' }}>
+            No scored predictions yet. Lock an upcoming over to lead the table.
           </p>
         ) : (
           <div className="table-wrap" style={{ marginTop: 4 }}>

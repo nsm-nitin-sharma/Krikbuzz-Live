@@ -1,6 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Sans, JetBrains_Mono } from 'next/font/google';
+import { Barlow_Condensed, Instrument_Sans, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+
+const barlowCondensed = Barlow_Condensed({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-barlow-condensed',
+  display: 'swap',
+});
 
 const instrumentSans = Instrument_Sans({
   subsets: ['latin'],
@@ -17,28 +24,23 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Krikbuzz Live — Real-time cricket match centre',
+  title: 'Krikbuzz Live — Live cricket match centre',
   description:
-    'Live ball-by-ball cricket telemetry with ordered reconnect replay, over predictions, moderated fan chat, and grounded match Q&A.',
+    'Broadcast-grade real-time cricket match centre with ball-by-ball replay, live over predictions, moderated fan chat, and grounded match Q&A.',
   manifest: '/manifest.json',
 };
 
 export const viewport: Viewport = {
-  themeColor: '#059669',
+  themeColor: '#0e281d',
   width: 'device-width',
   initialScale: 1,
 };
 
-// Zero-flash theme boot script (Light-first Daylight Paper default, Dark Floodlit Pavilion toggle)
 const themeScript = `
 (function() {
   try {
     var mode = localStorage.getItem('krikbuzz-theme');
-    if (mode === 'dark' || mode === 'light') {
-      document.documentElement.setAttribute('data-mode', mode);
-    } else {
-      document.documentElement.setAttribute('data-mode', 'light');
-    }
+    document.documentElement.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
   } catch (e) {
     document.documentElement.setAttribute('data-mode', 'light');
   }
@@ -49,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${instrumentSans.variable} ${jetbrainsMono.variable}`}
+      className={`${barlowCondensed.variable} ${instrumentSans.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

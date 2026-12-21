@@ -57,7 +57,7 @@ export function AdminDrawer({ open, matchId, token, onClose }: AdminDrawerProps)
     >
       <div className="sheet">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h2 id="admin-drawer-title" className="section-title" style={{ fontSize: 17 }}>
+          <h2 id="admin-drawer-title" className="ledger-title" style={{ fontSize: 22 }}>
             Admin simulator · {matchId}
           </h2>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Close">

@@ -1,18 +1,20 @@
-# Design: Krikbuzz Live
+# Design: Krikbuzz Live (v2.0 — The Pavilion Scoreboard)
 
-The locked design system for **Krikbuzz Live** — synthesizing Hallmark's non-negotiable Floor, Unslop's 9-pass craft discipline, and Apple Design's fluid physical motion. Every screen, component, and stylesheet reads and obeys this file.
+The locked design system for **Krikbuzz Live** — **"Lord's Pavilion mechanical scoreboard meets Swiss broadcast ledger."** Full-bleed heritage turf scoreboard stage (`#0e281d`) with monumental condensed chalk numerals (`Barlow Condensed`), warm daylight cotton paper (`#f3f1ea`), hairline-ruled zero-box-soup editorial columns, brass six/milestone accents, and night-floodlight dark-mode parity.
 
 ---
 
 ## 1. Direction & Character
 
 - **Product:** A mobile-first live cricket match centre where fans track every ball under 500ms, predict upcoming overs, chat safely, and ask data-grounded match questions.
-- **Character:** Broadcast-sharp, kinetic, unhurried, utilitarian-editorial.
-- **World:** Floodlit cricket pavilion & television broadcast telemetry — deep night-stadium slate surfaces, crisp score-ledger ink, floodlight white numerals, and one turf-emerald live accent, punctuated strictly by semantic cricket outcomes (Four, Six, Wicket).
-- **Signature Detail:** **The Live Over Ribbon** — a 6-slot (+ extras) ball-by-ball bead timeline anchored inside the live scoreboard header that seats each new delivery with a critically damped physical settle, paired with tabular score telemetry.
-- **Moments:**
-  1. The **Live Scoreboard & Over Ribbon** (hero telemetry — runs/wickets, overs, CRR/RRR, batter/bowler crease state, and live connection/seq pulse).
-  2. The **Over Prediction Lock Card** (interactive 3-bucket selector `0-5`, `6-10`, `11+` with over-lock countdown and live scoring feedback).
+- **Character:** Heritage-broadcast, architectural, editorial, decisive — zero SaaS box soup, zero purple-blue gradients, zero emoji icons.
+- **Signature Details:**
+  1. **The Full-Bleed Pavilion Scoreboard Stage:** Always deep heritage turf green (`#0e281d`) with oversized `Barlow Condensed` score figures, crease duel panel, live **Outcome Flash Strip** (`FOUR` / `SIX` / `WICKET`), and circular tactile **Live Over Discs**.
+  2. **The Live Over Run-Bucket Meter:** Fills ball-by-ball across `0-5 | 6-10 | 11+` zones so fans watch their locked prediction win or miss live.
+  3. **Hairline-Ruled Press Box Layout:** Zero rounded cards stacked on grey — full-bleed ruled ledger sections separated by crisp ink hairlines.
+- **Typography:** `Barlow Condensed` (display scores & team codes) + `Instrument Sans` (commentary & UI) + `JetBrains Mono` (`tabular-nums` telemetry).
+- **Keyboard Shortcuts:** `/` focuses *Ask the match*; `T` toggles Daylight Cotton / Night Floodlights.
+- **Modes:** Light-first default (`Daylight Cotton Ledger`) + Dark toggle (`Night Match Under Floodlights`), persisted in `localStorage` before first paint.
 
 ---
 

@@ -76,7 +76,7 @@ export function FanChatPanel({
           setCooldown(wait);
           setFeedback(`Rate limit reached (5 per 10s). Wait ${wait}s.`);
         } else if (err.status === 422) {
-          setFeedback(`Blocked by moderation: ${err.message}`);
+          setFeedback(`Moderated: ${err.message}`);
         } else {
           setFeedback(err.message);
         }
@@ -89,13 +89,13 @@ export function FanChatPanel({
   }
 
   return (
-    <section className="surface surface-pad" aria-label="Live fan chat">
-      <div className="section-header">
-        <h2 className="section-title">Fan chat</h2>
-        <span className="meta-text mono">5 msg / 10s</span>
+    <section className="ledger-section" aria-label="Live fan chat">
+      <div className="ledger-head">
+        <h2 className="ledger-title">Press box chat</h2>
+        <span className="meta-text mono">5 / 10s · Moderated</span>
       </div>
 
-      <div style={{ position: 'relative', marginTop: 12 }}>
+      <div style={{ position: 'relative' }}>
         <div
           ref={paneRef}
           className="chat-pane"
@@ -105,12 +105,12 @@ export function FanChatPanel({
         >
           {messages.length === 0 ? (
             <p className="meta-text" style={{ margin: '8px 0' }}>
-              No messages yet. Share a reaction to start the conversation.
+              No messages yet. Share a reaction from the stands.
             </p>
           ) : (
             messages.map((msg) => (
-              <div key={msg.id} className="chat-row">
-                <div className="chat-row-head">
+              <div key={msg.id} className="chat-line">
+                <div className="chat-head">
                   <span className="chat-author">{msg.userName}</span>
                   <span className="meta-text mono" style={{ fontSize: 11 }}>
                     {new Date(msg.createdAt).toLocaleTimeString([], {
@@ -119,7 +119,9 @@ export function FanChatPanel({
                     })}
                   </span>
                 </div>
-                <div style={{ color: 'var(--color-ink)', wordBreak: 'break-word' }}>{msg.text}</div>
+                <div style={{ color: 'var(--color-ink)', wordBreak: 'break-word', marginTop: 2 }}>
+                  {msg.text}
+                </div>
               </div>
             ))
           )}
@@ -128,16 +130,9 @@ export function FanChatPanel({
         {scrolledUp ? (
           <button
             type="button"
-            className="btn btn-sm"
+            className="btn btn-primary btn-sm"
             onClick={jumpToLatest}
-            style={{
-              position: 'absolute',
-              bottom: 8,
-              right: 8,
-              backgroundColor: 'var(--color-ink)',
-              color: 'var(--color-paper)',
-              borderColor: 'var(--color-ink)',
-            }}
+            style={{ position: 'absolute', bottom: 8, right: 8 }}
           >
             <ArrowDown size={14} strokeWidth={1.5} aria-hidden="true" />
             <span>Latest</span>
@@ -146,12 +141,12 @@ export function FanChatPanel({
       </div>
 
       {feedback ? (
-        <div className="banner banner--err" role="alert" style={{ marginTop: 10 }}>
+        <div className="banner banner--err" role="alert">
           <span>{feedback}</span>
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+      <form onSubmit={handleSubmit} style={{ display: 'flex', gap: 8 }}>
         <label htmlFor="fan-chat-input" className="sr-only">
           Message
         </label>
@@ -161,7 +156,7 @@ export function FanChatPanel({
           className="input"
           value={text}
           maxLength={300}
-          placeholder={token ? 'Say something about the over' : 'Sign in to join fan chat'}
+          placeholder={token ? 'Write a match reaction' : 'Sign in to join fan chat'}
           onChange={(e) => setText(e.target.value)}
         />
         <button
