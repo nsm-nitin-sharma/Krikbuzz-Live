@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MatchSummary, PublicUser } from '@krikbuzz/shared';
 import {
   BarChart3,
@@ -57,33 +57,6 @@ function StumpsMark() {
   );
 }
 
-/** Measures active tab button inside a container for buttery Apple-style sliding pill motion. */
-function useSlidingPill<T extends string>(activeKey: T) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [style, setStyle] = useState<{ transform: string; opacity: number }>({
-    transform: 'translateX(4px) scaleX(1)',
-    opacity: 0,
-  });
-
-  useLayoutEffect(() => {
-    const measure = () => {
-      const btn = itemRefs.current[activeKey];
-      if (!btn) return;
-      const scale = btn.offsetWidth / 100;
-      setStyle({
-        transform: `translateX(${btn.offsetLeft}px) scaleX(${scale})`,
-        opacity: 1,
-      });
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [activeKey]);
-
-  return { containerRef, itemRefs, style };
-}
-
 export function MatchCentre() {
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [activeMatchId, setActiveMatchId] = useState('demo');
@@ -106,20 +79,8 @@ export function MatchCentre() {
       ? [...stream.balls].sort((a, b) => b.seq - a.seq)[0] ?? null
       : null;
 
-  const navPill = useSlidingPill(view);
-  const compPill = useSlidingPill(companionTab);
-
-  // Re-measure Press box pill if chat count badge changes width
-  useEffect(() => {
-    const btn = navPill.itemRefs.current[view];
-    if (btn) {
-      // slight tick for DOM width update
-      requestAnimationFrame(() => {
-        window.dispatchEvent(new Event('resize'));
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stream.chat.length]);
+  const navIndex = NAV_ITEMS.findIndex((i) => i.id === view);
+  const compIndex = COMPANION_ITEMS.findIndex((i) => i.id === companionTab);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -276,22 +237,15 @@ export function MatchCentre() {
             <span className="brand-name">Krikbuzz</span>
           </div>
 
-          <nav
-            ref={navPill.containerRef}
-            className="nav-island"
-            aria-label="Workspace views"
-          >
+          <nav className="nav-island" aria-label="Workspace views">
             <span
               className="sliding-pill"
               aria-hidden="true"
-              style={navPill.style}
+              style={{ transform: `translateX(${Math.max(0, navIndex) * 100}%)` }}
             />
             {NAV_ITEMS.map((item) => (
               <button
                 key={item.id}
-                ref={(el) => {
-                  navPill.itemRefs.current[item.id] = el;
-                }}
                 type="button"
                 className={`island-tab${view === item.id ? ' island-tab--active' : ''}`}
                 aria-current={view === item.id ? 'page' : undefined}
@@ -401,22 +355,18 @@ export function MatchCentre() {
 
               <aside className="sculpted-card sticky-companion" aria-label="Interactive companion">
                 <div
-                  ref={compPill.containerRef}
                   className="pill-switch"
                   role="tablist"
                   aria-label="Companion tools"
                 >
                   <span
-                    className="sliding-pill sliding-pill--light"
+                    className="switch-thumb"
                     aria-hidden="true"
-                    style={compPill.style}
+                    style={{ transform: `translateX(${Math.max(0, compIndex) * 100}%)` }}
                   />
                   {COMPANION_ITEMS.map((tab) => (
                     <button
                       key={tab.id}
-                      ref={(el) => {
-                        compPill.itemRefs.current[tab.id] = el;
-                      }}
                       type="button"
                       role="tab"
                       className={`pill-switch-btn${companionTab === tab.id ? ' pill-switch-btn--active' : ''}`}

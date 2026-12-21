@@ -267,6 +267,7 @@ textarea {
 .nav-island {
   position: relative;
   display: none;
+  grid-template-columns: repeat(4, 108px);
   height: 44px;
   padding: var(--space-1);
   border-radius: var(--radius-pill);
@@ -274,12 +275,11 @@ textarea {
   backdrop-filter: blur(20px) saturate(160%);
   box-shadow: var(--shadow-pill), inset 0 1px 0 var(--color-rim);
   align-items: center;
-  gap: 2px;
 }
 
 @media (min-width: 900px) {
   .nav-island {
-    display: inline-flex;
+    display: inline-grid;
   }
 }
 
@@ -287,26 +287,21 @@ textarea {
   position: absolute;
   top: var(--space-1);
   bottom: var(--space-1);
-  left: 0;
-  width: 100px;
+  left: var(--space-1);
+  width: 108px;
   border-radius: var(--radius-pill);
   background-color: var(--color-ink);
-  transform-origin: left center;
-  transition: transform 320ms var(--ease-spring), opacity 180ms var(--ease-out);
+  transition: transform 280ms var(--ease-spring);
   pointer-events: none;
   z-index: 0;
-}
-
-.sliding-pill--light {
-  background-color: var(--color-paper-2);
-  box-shadow: 0 1px 4px var(--color-switch-shadow);
 }
 
 .island-tab {
   position: relative;
   z-index: 1;
   height: 36px;
-  padding: 0 var(--space-4);
+  width: 108px;
+  padding: 0 var(--space-2);
   border: none;
   border-radius: var(--radius-pill);
   background: transparent;
@@ -315,11 +310,12 @@ textarea {
   font-weight: 500;
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
+  justify-content: center;
+  gap: var(--space-1);
   cursor: pointer;
   white-space: nowrap;
-  transition: color 220ms var(--ease-out),
-    background-color 180ms var(--ease-out),
+  transition: color 200ms var(--ease-out),
+    background-color 160ms var(--ease-out),
     transform var(--dur-micro) var(--ease-out);
 }
 
@@ -1253,23 +1249,38 @@ textarea {
   color: var(--color-ink-2);
 }
 
-/* Segmented Sub-Switch inside Companion (with smooth sliding indicator) */
+/* Segmented Sub-Switch inside Companion — exact nested radius (12px outer - 4px pad = 8px inner) */
 .pill-switch {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-rule);
   background-color: var(--color-paper-3);
-  gap: 2px;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: var(--space-1);
+  width: calc((100% - 8px) / 3);
+  border-radius: var(--radius-tag);
+  background-color: var(--color-paper-2);
+  border: 1px solid var(--color-rule-strong);
+  box-shadow: 0 1px 3px var(--color-switch-shadow);
+  transition: transform 280ms var(--ease-spring);
+  pointer-events: none;
+  z-index: 0;
 }
 
 .pill-switch-btn {
   position: relative;
   z-index: 1;
-  height: 34px;
+  height: 36px;
   border: none;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-tag);
   background: transparent;
   color: var(--color-ink-2);
   font-size: 13px;
@@ -1283,7 +1294,7 @@ textarea {
 }
 
 .pill-switch-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.97);
 }
 
 .pill-switch-btn--active,
