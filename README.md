@@ -48,9 +48,10 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the full system design an
 | --- | --- |
 | **Frontend** | Next.js (App Router, TypeScript), Custom Token CSS, `lucide-react`, PWA Service Worker, Web Speech API |
 | **Backend & Realtime** | Node.js, Fastify, TypeScript, Native `ws` WebSocket Hub, Zod |
-| **Database** | PostgreSQL (Neon / Supabase free tier or local Docker) |
-| **Pub/Sub Scaling** | Redis (`ioredis`) for multi-instance WS fan-out + in-process fallback |
-| **AI / LLM** | Groq Free Tier + Google Gemini Flash Free Tier + deterministic fallback |
+| **Database** | Supabase PostgreSQL (free tier) + Drizzle ORM |
+| **Pub/Sub Scaling** | Redis Cloud (`ioredis`) for multi-instance WS fan-out + in-process fallback |
+| **AI / LLM** | Groq (`8b-instant` / `70b-versatile`) + Google Gemini Flash + deterministic fallback |
+| **Hosting** | Vercel Free (`apps/web`) + Render Free (`apps/api`) |
 | **Push Alerts** | Standard Web Push API (`web-push` + self-generated VAPID keys) |
 | **Testing** | Vitest / Node test runner (Unit, API/WS Contract, 50-client Realtime Load Test) |
 

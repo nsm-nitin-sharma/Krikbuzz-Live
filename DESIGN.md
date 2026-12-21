@@ -20,7 +20,7 @@ The locked design system for **Krikbuzz Live** — synthesizing Hallmark's non-n
 
 - **Genre:** `modern-minimal` (App Screen scope — real-time telemetry & interactive fan workspace)
 - **Theme:** Custom — *"Floodlit Pavilion & Broadcast Telemetry"*
-- **Modes:** Dark-first default (`floodlit` night stadium) with full Light mode parity (`daylight` test-match paper) via `[data-mode="light"]` / `[data-mode="dark"]` re-derived tokens.
+- **Modes:** Light-first default (`daylight` test-match paper) with full Dark mode parity (`floodlit` night stadium) via `[data-mode="light"]` / `[data-mode="dark"]` persisted in `localStorage` and read before first paint (zero flash).
 - **Component Libraries & MCP Discipline:**
   - **Astryx Design System (`@astryxdesign/core` v0.7.31 / CLI v0.7.32 via global `astryx` MCP):** Primary free component/template/hook foundation — frame-first layout, dense data as edge-to-edge rows (`Table`, `List`/`Item` with dividers, never card-wrapped lists), `Badge` reserved for counts only (`StatusDot`/`Token` for status), semantic CSS tokens (`var(--color-*)`). High-value pre-built primitives identified from live MCP inspection:
     - Templates: `dashboard-alert-rail` (always-on telemetry + independently scrolling rail), `ai-chat` / `ai-chat-landing` (*Ask the match* workspace).
@@ -37,34 +37,34 @@ The locked design system for **Krikbuzz Live** — synthesizing Hallmark's non-n
 Zero pure `#000000` or `#FFFFFF`. Zero hue-to-hue gradients. Zero colored glows. Depth comes from surface elevation steps and `8%` hairlines.
 
 ```css
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (Floodlit Pavilion) · modes: dark+light · v1.0.0 */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom (Daylight Paper + Floodlit Pavilion) · modes: light+dark · v1.1.0 */
 :root {
-  /* === Dark Mode (Default: Floodlit Night Match) === */
-  --color-paper: #0b0e14;         /* Stadium night canvas */
-  --color-paper-2: #121721;       /* Raised card / scoreboard surface (+1 elevation) */
-  --color-paper-3: #1a2130;       /* Interactive row / input / active tab (+2 elevation) */
-  --color-paper-glass: rgba(18, 23, 33, 0.78); /* Sticky mobile header / bottom bar backdrop */
+  /* === Light Mode (Default: Daylight Test Match Paper) === */
+  --color-paper: #f6f7f9;
+  --color-paper-2: #ffffff;
+  --color-paper-3: #edf0f4;
+  --color-paper-glass: rgba(255, 255, 255, 0.82);
 
-  --color-ink: #eef2f7;           /* Primary text & live score figures */
-  --color-ink-2: #a0aab8;         /* Secondary text (commentary, player meta) */
-  --color-muted: #6c7789;         /* Muted text & icons (>= 4.5:1 on paper-2 check) */
-  --color-rule: rgba(238, 242, 247, 0.08); /* 1px quiet hairline */
-  --color-rule-strong: rgba(238, 242, 247, 0.14);
+  --color-ink: #111622;
+  --color-ink-2: #4b5565;
+  --color-muted: #667185;
+  --color-rule: rgba(17, 22, 34, 0.08);
+  --color-rule-strong: rgba(17, 22, 34, 0.15);
 
   /* Primary Accent: Turf Signal Emerald */
-  --color-accent: #10b981;        /* Primary action, active selection, live indicator */
-  --color-accent-hover: #0ea572;
-  --color-accent-ink: #042218;    /* High-contrast dark ink on accent (>= 4.5:1) */
-  --color-accent-tint: rgba(16, 185, 129, 0.12);
-  --color-focus: #34d399;         /* Instant :focus-visible ring */
+  --color-accent: #059669;        /* Deeper emerald for >= 4.5:1 contrast on light */
+  --color-accent-hover: #047857;
+  --color-accent-ink: #ffffff;
+  --color-accent-tint: rgba(5, 150, 105, 0.10);
+  --color-focus: #059669;
 
   /* Semantic Cricket Outcomes (Used strictly for meaning, never chrome) */
-  --color-wicket: #ef4444;        /* Wicket / Error / Moderation block */
-  --color-wicket-tint: rgba(239, 68, 68, 0.14);
-  --color-boundary-four: #38bdf8; /* Boundary 4 marker */
-  --color-boundary-six: #f59e0b;  /* Six / Milestone marker */
-  --color-boundary-six-tint: rgba(245, 158, 11, 0.14);
-  --color-warning: #eab308;       /* Reconnecting / Replay catch-up state */
+  --color-wicket: #dc2626;
+  --color-wicket-tint: rgba(220, 38, 38, 0.10);
+  --color-boundary-four: #0284c7;
+  --color-boundary-six: #d97706;
+  --color-boundary-six-tint: rgba(217, 119, 6, 0.10);
+  --color-warning: #ca8a04;
 
   /* Typography */
   --font-display: "Instrument Sans", system-ui, -apple-system, sans-serif;
@@ -94,31 +94,31 @@ Zero pure `#000000` or `#FFFFFF`. Zero hue-to-hue gradients. Zero colored glows.
   --dur-enter: 340ms;
 }
 
-[data-mode="light"] {
-  /* === Light Mode (Daylight Test Match Paper) === */
-  --color-paper: #f6f7f9;
-  --color-paper-2: #ffffff;
-  --color-paper-3: #edf0f4;
-  --color-paper-glass: rgba(255, 255, 255, 0.82);
+[data-mode="dark"] {
+  /* === Dark Mode (Floodlit Night Match) === */
+  --color-paper: #0b0e14;         /* Stadium night canvas */
+  --color-paper-2: #121721;       /* Raised card / scoreboard surface (+1 elevation) */
+  --color-paper-3: #1a2130;       /* Interactive row / input / active tab (+2 elevation) */
+  --color-paper-glass: rgba(18, 23, 33, 0.78); /* Sticky mobile header / bottom bar backdrop */
 
-  --color-ink: #111622;
-  --color-ink-2: #4b5565;
-  --color-muted: #667185;
-  --color-rule: rgba(17, 22, 34, 0.08);
-  --color-rule-strong: rgba(17, 22, 34, 0.15);
+  --color-ink: #eef2f7;           /* Primary text & live score figures */
+  --color-ink-2: #a0aab8;         /* Secondary text (commentary, player meta) */
+  --color-muted: #6c7789;         /* Muted text & icons */
+  --color-rule: rgba(238, 242, 247, 0.08); /* 1px quiet hairline */
+  --color-rule-strong: rgba(238, 242, 247, 0.14);
 
-  --color-accent: #059669;        /* Deeper emerald for >= 4.5:1 contrast on light */
-  --color-accent-hover: #047857;
-  --color-accent-ink: #ffffff;
-  --color-accent-tint: rgba(5, 150, 105, 0.10);
-  --color-focus: #059669;
+  --color-accent: #10b981;        /* Primary action, active selection, live indicator */
+  --color-accent-hover: #0ea572;
+  --color-accent-ink: #042218;    /* High-contrast dark ink on accent (>= 4.5:1) */
+  --color-accent-tint: rgba(16, 185, 129, 0.12);
+  --color-focus: #34d399;         /* Instant :focus-visible ring */
 
-  --color-wicket: #dc2626;
-  --color-wicket-tint: rgba(220, 38, 38, 0.10);
-  --color-boundary-four: #0284c7;
-  --color-boundary-six: #d97706;
-  --color-boundary-six-tint: rgba(217, 119, 6, 0.10);
-  --color-warning: #ca8a04;
+  --color-wicket: #ef4444;        /* Wicket / Error / Moderation block */
+  --color-wicket-tint: rgba(239, 68, 68, 0.14);
+  --color-boundary-four: #38bdf8; /* Boundary 4 marker */
+  --color-boundary-six: #f59e0b;  /* Six / Milestone marker */
+  --color-boundary-six-tint: rgba(245, 158, 11, 0.14);
+  --color-warning: #eab308;       /* Reconnecting / Replay catch-up state */
 }
 ```
 

@@ -1,6 +1,6 @@
 # Krikbuzz Live — Project Progress Tracker
 
-**Current Phase:** Phase 0 — Context, Governance, Architecture & Design System (Complete; awaiting discussion before coding)  
+**Current Phase:** Phase 0 — Complete (All decisions locked in `docs/DECISIONS.md`; ready to start Phase 1)  
 **Active Branch:** `AI` (never commit directly to `main`)  
 **Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
 
@@ -21,6 +21,7 @@
 - [x] Create `docs/ARCHITECTURE.md` (system design, zero-rupee infra, performance & security foresight matrix)
 - [x] Create `README.md` (full hackathon & enterprise overview for GitHub)
 - [x] Scaffold clean folder architecture (`apps/api`, `apps/web`, `packages/shared`, `tests/contract`)
+- [x] Complete `/grill-me` design & architecture interview — locked all 24 decisions in `docs/DECISIONS.md`
 
 ---
 
