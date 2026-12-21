@@ -1,26 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { MatchSummary, PublicUser } from '@krikbuzz/shared';
-import {
-  BarChart3,
-  Bell,
-  BellOff,
-  LogOut,
-  MessageSquare,
-  Moon,
-  Radio,
-  SlidersHorizontal,
-  Sun,
-  Trophy,
-  User,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
-import { api } from '@/lib/api';
+import { useEffect, useRef, useState } from 'react';
+import type { MatchSummary, PredictionBucket, PublicUser } from '@krikbuzz/shared';
+import { api, ApiError } from '@/lib/api';
 import { urlBase64ToUint8Array } from '@/lib/offline';
+import {
+  speakCommentary,
+  startStadiumAmbience,
+  stopCommentary,
+  stopStadiumAmbience,
+} from '@/lib/sound';
 import { useMatchStream } from '@/hooks/useMatchStream';
-import { ScoreboardHeader } from './ScoreboardHeader';
+import { BroadcastStage } from './BroadcastStage';
 import { BallFeed } from './BallFeed';
 import { ScorecardPanel } from './ScorecardPanel';
 import { PredictionsPanel } from './PredictionsPanel';
@@ -30,46 +21,27 @@ import { AuthSheet } from './AuthSheet';
 import { AdminDrawer } from './AdminDrawer';
 import { PlayerDrawer, type SelectedPlayer } from './PlayerDrawer';
 
-type ViewMode = 'live' | 'scorecard' | 'predict' | 'pressbox';
-type CompanionTab = 'predict' | 'chat' | 'ask';
+type RailTab = 'feed' | 'scorecard' | 'predict' | 'wall' | 'ask';
 
-const NAV_ITEMS: ReadonlyArray<{ id: ViewMode; label: string }> = [
-  { id: 'live', label: 'Live arena' },
-  { id: 'scorecard', label: 'Scorecard' },
+const RAIL_TABS: ReadonlyArray<{ id: RailTab; label: string }> = [
+  { id: 'feed', label: 'Feed' },
+  { id: 'scorecard', label: 'Score' },
   { id: 'predict', label: 'Predict' },
-  { id: 'pressbox', label: 'Press box' },
-];
-
-const COMPANION_ITEMS: ReadonlyArray<{ id: CompanionTab; label: string }> = [
-  { id: 'predict', label: 'Predict' },
-  { id: 'chat', label: 'Chat' },
+  { id: 'wall', label: 'Wall' },
   { id: 'ask', label: 'Ask AI' },
 ];
-
-function StumpsMark() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="4" y="4" width="2" height="13" rx="1" fill="currentColor" />
-      <rect x="9" y="4" width="2" height="13" rx="1" fill="currentColor" />
-      <rect x="14" y="4" width="2" height="13" rx="1" fill="currentColor" />
-      <rect x="3.5" y="2.5" width="5.5" height="1.5" rx="0.75" fill="var(--color-accent)" />
-      <rect x="11" y="2.5" width="5.5" height="1.5" rx="0.75" fill="var(--color-accent)" />
-    </svg>
-  );
-}
 
 export function MatchCentre() {
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [activeMatchId, setActiveMatchId] = useState('demo');
-  const [view, setView] = useState<ViewMode>('live');
-  const [companionTab, setCompanionTab] = useState<CompanionTab>('predict');
+  const [railTab, setRailTab] = useState<RailTab>('feed');
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
   const [selectedPlayer, setSelectedPlayer] = useState<SelectedPlayer | null>(null);
-  const [stageScrolledOut, setStageScrolledOut] = useState(false);
   const [cinemaMode, setCinemaMode] = useState(false);
 
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [radioEnabled, setRadioEnabled] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
 
   const [token, setToken] = useState<string | null>(null);
@@ -77,24 +49,29 @@ export function MatchCentre() {
   const [authOpen, setAuthOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
 
+  const [lockedByOver, setLockedByOver] = useState<Record<string, PredictionBucket>>({});
+  const [predictBusy, setPredictBusy] = useState(false);
+
   const stream = useMatchStream(activeMatchId, soundEnabled);
   const latestBall =
     stream.balls.length > 0
       ? [...stream.balls].sort((a, b) => b.seq - a.seq)[0] ?? null
       : null;
 
-  const navIndex = NAV_ITEMS.findIndex((i) => i.id === view);
-  const compIndex = COMPANION_ITEMS.findIndex((i) => i.id === companionTab);
+  const lastSpokenSeqRef = useRef<number | null>(null);
+  const radioTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const tabIndex = RAIL_TABS.findIndex((t) => t.id === railTab);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
     const savedTheme = localStorage.getItem('krikbuzz-theme');
-    if (savedTheme === 'dark' || savedTheme === 'light') {
-      setTheme(savedTheme);
-      document.documentElement.setAttribute('data-mode', savedTheme);
-    }
+    const resolved = savedTheme === 'light' ? 'light' : 'dark';
+    setTheme(resolved);
+    document.documentElement.setAttribute('data-mode', resolved);
+
     const savedToken = localStorage.getItem('krikbuzz-token');
     if (savedToken) {
       api
@@ -106,6 +83,67 @@ export function MatchCentre() {
         .catch(() => localStorage.removeItem('krikbuzz-token'));
     }
   }, []);
+
+  // Ambient stadium crowd murmur synced with Sound toggle
+  useEffect(() => {
+    if (soundEnabled) {
+      startStadiumAmbience();
+    } else {
+      stopStadiumAmbience();
+    }
+    return () => {
+      stopStadiumAmbience();
+    };
+  }, [soundEnabled]);
+
+  // Live Radio Commentary Voice (reads new balls aloud, waiting briefly for Gemini upgrade!)
+  useEffect(() => {
+    if (!radioEnabled) {
+      stopCommentary();
+      if (radioTimerRef.current) clearTimeout(radioTimerRef.current);
+      return;
+    }
+    if (!latestBall || stream.connection !== 'live') return;
+    if (lastSpokenSeqRef.current === null) {
+      lastSpokenSeqRef.current = latestBall.seq;
+      return;
+    }
+    if (latestBall.seq <= lastSpokenSeqRef.current) return;
+    lastSpokenSeqRef.current = latestBall.seq;
+
+    if (radioTimerRef.current) clearTimeout(radioTimerRef.current);
+    const ballSeq = latestBall.seq;
+    const fallbackText = latestBall.commentary ?? `${latestBall.striker}, ${latestBall.totalRuns} runs.`;
+    // Wait briefly so Gemini's richer line arrives first when available
+    const delay = latestBall.commentarySource === 'deterministic' ? 1200 : 120;
+    radioTimerRef.current = setTimeout(() => {
+      const fresh = stream.balls.find((b) => b.seq === ballSeq);
+      speakCommentary(fresh?.commentary ?? fallbackText);
+    }, delay);
+  }, [radioEnabled, latestBall?.seq, latestBall?.commentarySource, stream.connection]);
+
+  // Sync user's locked predictions for inline Theater-mode Over Call
+  useEffect(() => {
+    if (!token || !stream.match) {
+      setLockedByOver({});
+      return;
+    }
+    let active = true;
+    api
+      .getMyPredictions(activeMatchId, token)
+      .then((res) => {
+        if (!active) return;
+        const next: Record<string, PredictionBucket> = {};
+        for (const p of res.predictions) {
+          next[`${stream.match?.matchCycle}-${p.innings}-${p.over}`] = p.bucket;
+        }
+        setLockedByOver(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [activeMatchId, stream.match?.matchCycle, stream.match?.currentInnings, token]);
 
   useEffect(() => {
     let active = true;
@@ -125,20 +163,6 @@ export function MatchCentre() {
   }, [activeMatchId]);
 
   useEffect(() => {
-    const el = document.getElementById('stadium-stage-anchor');
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const obs = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (entry) setStageScrolledOut(!entry.isIntersecting);
-      },
-      { threshold: 0.15 },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [stream.match?.id, stream.loading]);
-
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) {
@@ -146,25 +170,35 @@ export function MatchCentre() {
       }
       if (e.key === '/') {
         e.preventDefault();
-        setView('pressbox');
-        setTimeout(() => document.getElementById('ask-match-input')?.focus(), 50);
+        setCinemaMode(false);
+        setRailTab('ask');
+        setTimeout(() => document.getElementById('ask-match-input')?.focus(), 60);
       } else if (e.key === 't' || e.key === 'T') {
-        const next = document.documentElement.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
+        const next = document.documentElement.getAttribute('data-mode') === 'light' ? 'dark' : 'light';
         setTheme(next);
         document.documentElement.setAttribute('data-mode', next);
         localStorage.setItem('krikbuzz-theme', next);
       } else if (e.key === 'm' || e.key === 'M') {
         setSoundEnabled((s) => !s);
+      } else if (e.key === 'r' || e.key === 'R') {
+        setRadioEnabled((r) => !r);
       } else if (e.key === 'f' || e.key === 'F') {
         setCinemaMode((c) => !c);
       } else if (e.key === '1') {
-        setView('live');
+        setCinemaMode(false);
+        setRailTab('feed');
       } else if (e.key === '2') {
-        setView('scorecard');
+        setCinemaMode(false);
+        setRailTab('scorecard');
       } else if (e.key === '3') {
-        setView('predict');
+        setCinemaMode(false);
+        setRailTab('predict');
       } else if (e.key === '4') {
-        setView('pressbox');
+        setCinemaMode(false);
+        setRailTab('wall');
+      } else if (e.key === '5') {
+        setCinemaMode(false);
+        setRailTab('ask');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -172,16 +206,17 @@ export function MatchCentre() {
   }, []);
 
   function jumpToBall(seq: number) {
-    setView('live');
+    setCinemaMode(false);
+    setRailTab('feed');
     setSelectedSeq(seq);
     setTimeout(() => {
       document.getElementById(`ball-seq-${seq}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 60);
+    }, 80);
     setTimeout(() => setSelectedSeq((cur) => (cur === seq ? null : cur)), 2400);
   }
 
   function toggleTheme() {
-    const next = theme === 'light' ? 'dark' : 'light';
+    const next = theme === 'dark' ? 'light' : 'dark';
     setTheme(next);
     document.documentElement.setAttribute('data-mode', next);
     localStorage.setItem('krikbuzz-theme', next);
@@ -199,7 +234,27 @@ export function MatchCentre() {
     setUser(null);
     localStorage.removeItem('krikbuzz-token');
     setAdminOpen(false);
+    setLockedByOver({});
     stream.pushToast('Signed out');
+  }
+
+  async function handleQuickPredict(innings: 1 | 2, over: number, bucket: PredictionBucket) {
+    if (!token) {
+      setAuthOpen(true);
+      return;
+    }
+    if (!stream.match || predictBusy) return;
+    setPredictBusy(true);
+    try {
+      await api.placePrediction(activeMatchId, { innings, over, bucket }, token);
+      const key = `${stream.match.matchCycle}-${innings}-${over}`;
+      setLockedByOver((prev) => ({ ...prev, [key]: bucket }));
+      stream.pushToast(`Over ${over} locked: ${bucket}`);
+    } catch (err) {
+      stream.pushToast(err instanceof ApiError ? err.message : 'Could not lock prediction.');
+    } finally {
+      setPredictBusy(false);
+    }
   }
 
   async function handleEnablePush() {
@@ -236,13 +291,21 @@ export function MatchCentre() {
     }
   }
 
+  const sc = stream.match?.scorecard;
+  const completedOvers = sc ? Math.floor(sc.legalBalls / 6) : 0;
+  const nextOpenOver = sc && sc.currentOverStarted ? completedOvers + 2 : completedOvers + 1;
+  const lockedNextBucket =
+    stream.match
+      ? lockedByOver[`${stream.match.matchCycle}-${stream.match.currentInnings}-${nextOpenOver}`] ?? null
+      : null;
+
   const matchPills =
     matches.length > 0
       ? matches.map((m) => {
           const liveM = m.id === activeMatchId && stream.match ? stream.match : m;
           const score =
             liveM.scorecard.legalBalls > 0 || liveM.scorecard.runs > 0
-              ? `${liveM.scorecard.battingTeam} ${liveM.scorecard.runs}/${liveM.scorecard.wickets}`
+              ? `${liveM.scorecard.runs}/${liveM.scorecard.wickets}`
               : liveM.status === 'completed'
                 ? 'Final'
                 : 'Ready';
@@ -256,143 +319,87 @@ export function MatchCentre() {
       : [{ id: 'demo', teams: 'IND v AUS', score: 'Live', live: true }];
 
   return (
-    <div className="arena-shell">
-      <div className="arena-canvas">
-        {/* Floating Header with Sliding Pill Nav Island */}
-        <header className="floating-header">
-          <button
-            type="button"
-            className={`brand-chip${stageScrolledOut && stream.match ? ' brand-chip--live' : ''}`}
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            title={stageScrolledOut ? 'Jump to live scoreboard' : 'Krikbuzz Live'}
-          >
-            <span style={{ color: 'var(--color-ink)', display: 'inline-flex' }}>
-              <StumpsMark />
-            </span>
-            {stageScrolledOut && stream.match ? (
-              <span className="brand-live-score mono">
-                {stream.match.scorecard.battingTeam}{' '}
-                <strong>
-                  {stream.match.scorecard.runs}/{stream.match.scorecard.wickets}
-                </strong>{' '}
-                <span className="brand-live-ov">({stream.match.scorecard.overs})</span>
-              </span>
-            ) : (
-              <span className="brand-name">Krikbuzz</span>
-            )}
-          </button>
+    <div className={`command-shell${cinemaMode ? ' command-shell--theater' : ''}`}>
+      <BroadcastStage
+        matches={matchPills}
+        activeMatchId={activeMatchId}
+        onSelectMatch={(id) => {
+          lastSpokenSeqRef.current = null;
+          setActiveMatchId(id);
+        }}
+        match={stream.match}
+        balls={stream.balls}
+        latestBall={latestBall}
+        loading={stream.loading}
+        connection={stream.connection}
+        lastSeq={stream.lastSeq}
+        offlineSavedAt={stream.offlineSavedAt}
+        theme={theme}
+        soundEnabled={soundEnabled}
+        radioEnabled={radioEnabled}
+        pushSubscribed={pushSubscribed}
+        cinemaMode={cinemaMode}
+        user={user}
+        lockedNextBucket={lockedNextBucket}
+        predictBusy={predictBusy}
+        onToggleTheme={toggleTheme}
+        onToggleSound={() => setSoundEnabled((s) => !s)}
+        onToggleRadio={() => {
+          setRadioEnabled((r) => {
+            const next = !r;
+            stream.pushToast(next ? 'Live radio commentary on' : 'Live radio commentary off');
+            return next;
+          });
+        }}
+        onEnablePush={() => void handleEnablePush()}
+        onToggleCinema={() => setCinemaMode((c) => !c)}
+        onOpenAdmin={() => setAdminOpen(true)}
+        onOpenAuth={() => setAuthOpen(true)}
+        onLogout={handleLogout}
+        onSelectBall={jumpToBall}
+        onQuickPredict={(inn, ov, b) => void handleQuickPredict(inn, ov, b)}
+      />
 
-          <nav className="nav-island" aria-label="Workspace views">
-            <span
-              className="sliding-pill"
-              aria-hidden="true"
-              style={{ transform: `translateX(${Math.max(0, navIndex) * 100}%)` }}
-            />
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`island-tab${view === item.id ? ' island-tab--active' : ''}`}
-                aria-current={view === item.id ? 'page' : undefined}
-                onClick={() => setView(item.id)}
-              >
-                <span>{item.label}</span>
-                {item.id === 'pressbox' && stream.chat.length > 0 ? (
-                  <span className="island-count">{stream.chat.length}</span>
-                ) : null}
-              </button>
-            ))}
-          </nav>
-
-          <div className="header-dock">
+      <aside className="pressbox-rail" aria-label="Press box panel">
+        <nav className="rail-tabs" role="tablist" aria-label="Press box sections">
+          <span
+            className="rail-indicator"
+            aria-hidden="true"
+            style={{ transform: `translateX(${Math.max(0, tabIndex) * 100}%)` }}
+          />
+          {RAIL_TABS.map((tab) => (
             <button
-              type="button"
-              className={`dock-btn${soundEnabled ? ' dock-btn--active' : ''}`}
-              onClick={() => setSoundEnabled((s) => !s)}
-              aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
-              aria-pressed={soundEnabled}
-              title="Toggle sound (M)"
-            >
-              {soundEnabled ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
-            </button>
-            <button
-              type="button"
-              className={`dock-btn${pushSubscribed ? ' dock-btn--active' : ''}`}
-              onClick={() => void handleEnablePush()}
-              aria-label="Enable wicket alerts"
-            >
-              {pushSubscribed ? <Bell size={16} strokeWidth={1.5} /> : <BellOff size={16} strokeWidth={1.5} />}
-            </button>
-            <button
-              type="button"
-              className="dock-btn"
-              onClick={toggleTheme}
-              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              title="Toggle theme (T)"
-            >
-              {theme === 'light' ? <Moon size={16} strokeWidth={1.5} /> : <Sun size={16} strokeWidth={1.5} />}
-            </button>
-            {user?.role === 'admin' ? (
-              <button
-                type="button"
-                className="dock-btn"
-                onClick={() => setAdminOpen(true)}
-                aria-label="Open admin simulator"
-                title="Admin controls"
-              >
-                <SlidersHorizontal size={16} strokeWidth={1.5} />
-              </button>
-            ) : null}
-            {user ? (
-              <button type="button" className="dock-cta" onClick={handleLogout} title={`Signed in as ${user.name}`}>
-                <LogOut size={14} strokeWidth={1.5} />
-                <span className="label-desktop">{user.name}</span>
-              </button>
-            ) : (
-              <button type="button" className="dock-cta" onClick={() => setAuthOpen(true)}>
-                <User size={14} strokeWidth={1.5} />
-                <span>Sign in</span>
-              </button>
-            )}
-          </div>
-        </header>
-
-        {/* Match Selector Capsules */}
-        <div className="match-pills" role="tablist" aria-label="Matches">
-          {matchPills.map((m) => (
-            <button
-              key={m.id}
+              key={tab.id}
               type="button"
               role="tab"
-              aria-selected={activeMatchId === m.id}
-              className={`match-pill${activeMatchId === m.id ? ' match-pill--active' : ''}`}
-              onClick={() => setActiveMatchId(m.id)}
+              aria-selected={railTab === tab.id}
+              className={`rail-tab${railTab === tab.id ? ' rail-tab--active' : ''}`}
+              onClick={() => setRailTab(tab.id)}
             >
-              <span className={`status-dot${m.live ? ' status-dot--live' : ''}`} aria-hidden="true" />
-              <span>{m.teams}</span>
-              <span className="match-pill-score">{m.score}</span>
+              <span>{tab.label}</span>
+              {tab.id === 'wall' && stream.chat.length > 0 ? (
+                <span className="rail-count mono">{stream.chat.length}</span>
+              ) : null}
             </button>
           ))}
-        </div>
+        </nav>
 
-        {/* Centerpiece: Live Floodlit Broadcast Arena */}
-        <ScoreboardHeader
-          match={stream.match}
-          balls={stream.balls}
-          latestBall={latestBall}
-          loading={stream.loading}
-          connection={stream.connection}
-          lastSeq={stream.lastSeq}
-          offlineSavedAt={stream.offlineSavedAt}
-          cinemaMode={cinemaMode}
-          onToggleCinema={() => setCinemaMode((c) => !c)}
-          onSelectBall={jumpToBall}
-        />
-
-        {/* Dynamic Focused Views with Smooth Entry Transition */}
-        <div key={view} className="view-enter">
-          {view === 'live' ? (
-            <div className="arena-split">
+        <div
+          className={
+            railTab === 'wall' || railTab === 'ask'
+              ? 'pressbox-scroll pressbox-scroll--docked'
+              : 'pressbox-scroll'
+          }
+        >
+          <div
+            key={railTab}
+            className={
+              railTab === 'wall' || railTab === 'ask'
+                ? 'pressbox-body pressbox-body--docked view-enter'
+                : 'pressbox-body view-enter'
+            }
+          >
+            {railTab === 'feed' ? (
               <BallFeed
                 balls={stream.balls}
                 summaries={stream.summaries}
@@ -401,82 +408,22 @@ export function MatchCentre() {
                 error={stream.error}
                 selectedSeq={selectedSeq}
               />
-
-              <aside className="sculpted-card sticky-companion" aria-label="Interactive companion">
-                <div
-                  className="pill-switch"
-                  role="tablist"
-                  aria-label="Companion tools"
-                >
-                  <span
-                    className="switch-thumb"
-                    aria-hidden="true"
-                    style={{ transform: `translateX(${Math.max(0, compIndex) * 100}%)` }}
-                  />
-                  {COMPANION_ITEMS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      className={`pill-switch-btn${companionTab === tab.id ? ' pill-switch-btn--active' : ''}`}
-                      aria-selected={companionTab === tab.id}
-                      onClick={() => setCompanionTab(tab.id)}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div key={companionTab} className="view-enter">
-                  {companionTab === 'predict' ? (
-                    <PredictionsPanel
-                      match={stream.match}
-                      leaderboard={stream.leaderboard}
-                      token={token}
-                      onRequireAuth={() => setAuthOpen(true)}
-                      embedded
-                    />
-                  ) : companionTab === 'chat' ? (
-                    <FanChatPanel
-                      matchId={activeMatchId}
-                      messages={stream.chat}
-                      balls={stream.balls}
-                      token={token}
-                      onRequireAuth={() => setAuthOpen(true)}
-                      onMessageSent={(msg) =>
-                        stream.setChat((prev) =>
-                          prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
-                        )
-                      }
-                      embedded
-                    />
-                  ) : (
-                    <AskMatchPanel
-                      matchId={activeMatchId}
-                      token={token}
-                      onRequireAuth={() => setAuthOpen(true)}
-                      embedded
-                    />
-                  )}
-                </div>
-              </aside>
-            </div>
-          ) : view === 'scorecard' ? (
-            <ScorecardPanel
-              match={stream.match}
-              balls={stream.balls}
-              onSelectBall={jumpToBall}
-              onSelectPlayer={setSelectedPlayer}
-            />
-          ) : view === 'predict' ? (
-            <PredictionsPanel
-              match={stream.match}
-              leaderboard={stream.leaderboard}
-              token={token}
-              onRequireAuth={() => setAuthOpen(true)}
-            />
-          ) : (
-            <div className="studio-grid">
+            ) : railTab === 'scorecard' ? (
+              <ScorecardPanel
+                match={stream.match}
+                balls={stream.balls}
+                onSelectBall={jumpToBall}
+                onSelectPlayer={setSelectedPlayer}
+              />
+            ) : railTab === 'predict' ? (
+              <PredictionsPanel
+                match={stream.match}
+                leaderboard={stream.leaderboard}
+                token={token}
+                onRequireAuth={() => setAuthOpen(true)}
+                embedded
+              />
+            ) : railTab === 'wall' ? (
               <FanChatPanel
                 matchId={activeMatchId}
                 messages={stream.chat}
@@ -488,63 +435,20 @@ export function MatchCentre() {
                     prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
                   )
                 }
+                embedded
               />
+            ) : (
               <AskMatchPanel
                 matchId={activeMatchId}
                 token={token}
                 onRequireAuth={() => setAuthOpen(true)}
+                embedded
               />
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
+      </aside>
 
-      {/* Mobile Floating Pill Dock with Sliding Active Thumb */}
-      <nav className="mobile-dock" aria-label="Mobile navigation">
-        <span
-          className="mobile-dock-thumb"
-          aria-hidden="true"
-          style={{ transform: `translateX(${Math.max(0, navIndex) * 100}%)` }}
-        />
-        <button
-          type="button"
-          className="mobile-dock-btn"
-          aria-current={view === 'live' ? 'page' : undefined}
-          onClick={() => setView('live')}
-        >
-          <Radio size={17} strokeWidth={1.5} aria-hidden="true" />
-          <span>Live</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-dock-btn"
-          aria-current={view === 'scorecard' ? 'page' : undefined}
-          onClick={() => setView('scorecard')}
-        >
-          <BarChart3 size={17} strokeWidth={1.5} aria-hidden="true" />
-          <span>Score</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-dock-btn"
-          aria-current={view === 'predict' ? 'page' : undefined}
-          onClick={() => setView('predict')}
-        >
-          <Trophy size={17} strokeWidth={1.5} aria-hidden="true" />
-          <span>Predict</span>
-        </button>
-        <button
-          type="button"
-          className="mobile-dock-btn"
-          aria-current={view === 'pressbox' ? 'page' : undefined}
-          onClick={() => setView('pressbox')}
-        >
-          <MessageSquare size={17} strokeWidth={1.5} aria-hidden="true" />
-          <span>Studio</span>
-        </button>
-      </nav>
-
-      {/* Toasts */}
       <div className="toast-region" role="status" aria-live="polite">
         {stream.toasts.map((t) => (
           <div key={t.id} className="toast">

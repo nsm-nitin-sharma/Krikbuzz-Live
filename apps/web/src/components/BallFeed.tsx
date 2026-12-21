@@ -102,18 +102,13 @@ export function BallFeed({ balls, summaries, matchCycle, loading, error, selecte
   }
 
   return (
-    <section className="sculpted-card" aria-label="Live commentary timeline">
-      <div className="feed-toolbar">
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
-          <h2 className="card-title">Live commentary</h2>
-          <span className="meta-text mono">{filtered.length}</span>
-        </div>
-
-        <div className="feed-filters" role="group" aria-label="Filter commentary">
+    <section className="pb-feed" aria-label="Live commentary timeline">
+      <div className="pb-feed-head">
+        <div className="pb-underline-filters" role="group" aria-label="Filter commentary">
           {(
             [
               ['all', 'All'],
-              ['boundaries', '4s & 6s'],
+              ['boundaries', 'Boundaries'],
               ['wickets', 'Wickets'],
               ['extras', 'Extras'],
             ] as const
@@ -121,7 +116,7 @@ export function BallFeed({ balls, summaries, matchCycle, loading, error, selecte
             <button
               key={key}
               type="button"
-              className={`filter-chip${filter === key ? ' filter-chip--active' : ''}`}
+              className={`pb-filter-btn${filter === key ? ' pb-filter-btn--active' : ''}`}
               aria-pressed={filter === key}
               onClick={() => setFilter(key)}
             >
@@ -129,6 +124,7 @@ export function BallFeed({ balls, summaries, matchCycle, loading, error, selecte
             </button>
           ))}
         </div>
+        <span className="meta-text mono">{filtered.length}</span>
       </div>
 
       {/* G2: Refined Innings Summary with numbered badges (scoped to current cycle) */}
@@ -252,7 +248,7 @@ export function BallFeed({ balls, summaries, matchCycle, loading, error, selecte
                     </div>
                   ) : null}
 
-                  <div className={`timeline-row${rowTone}${freshCls}${selectedCls}`}>
+                  <div className={`pb-row${rowTone}${freshCls}${selectedCls}`}>
                     <div className="feed-spine-col">
                       <span className={`feed-orb feed-orb--${token.outcome}`}>{token.label}</span>
                       <span className="meta-text mono" style={{ marginTop: 4, fontSize: 11 }}>
@@ -261,42 +257,15 @@ export function BallFeed({ balls, summaries, matchCycle, loading, error, selecte
                     </div>
 
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          gap: 8,
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-ink)' }}>
-                            {ball.bowler} → {ball.striker}
+                      <div className="pb-row-top">
+                        <span className="pb-row-matchup">
+                          {ball.bowler} to {ball.striker}
+                        </span>
+                        {snap ? (
+                          <span className="pb-row-score mono">
+                            {snap.runs}/{snap.wkts}
                           </span>
-                          {token.outcome === 'six' ? (
-                            <span className="feed-event-tag feed-event-tag--six">Six</span>
-                          ) : token.outcome === 'four' ? (
-                            <span className="feed-event-tag feed-event-tag--four">Four</span>
-                          ) : token.outcome === 'wicket' ? (
-                            <span className="feed-event-tag feed-event-tag--wicket">Out</span>
-                          ) : null}
-                        </div>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                          {snap ? (
-                            <span className="feed-score-pill mono">
-                              {snap.runs}/{snap.wkts}
-                            </span>
-                          ) : null}
-                          <span className="meta-text mono" style={{ fontSize: 11 }}>
-                            #{ball.seq}
-                            {ball.commentarySource === 'groq'
-                              ? ' · Groq'
-                              : ball.commentarySource === 'gemini'
-                                ? ' · Gemini'
-                                : ''}
-                          </span>
-                        </div>
+                        ) : null}
                       </div>
 
                       <p
@@ -305,6 +274,12 @@ export function BallFeed({ balls, summaries, matchCycle, loading, error, selecte
                       >
                         {cleanCommentary(ball)}
                       </p>
+
+                      {ball.commentarySource !== 'deterministic' ? (
+                        <span className="pb-ai-tag">
+                          {ball.commentarySource === 'groq' ? 'Groq' : 'Gemini'}
+                        </span>
+                      ) : null}
                     </div>
                   </div>
                 </li>

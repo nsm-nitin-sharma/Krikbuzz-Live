@@ -31,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#f4f4f1',
+  themeColor: '#091812',
   width: 'device-width',
   initialScale: 1,
 };
@@ -40,9 +40,9 @@ const themeScript = `
 (function() {
   try {
     var mode = localStorage.getItem('krikbuzz-theme');
-    document.documentElement.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-mode', mode === 'light' ? 'light' : 'dark');
   } catch (e) {
-    document.documentElement.setAttribute('data-mode', 'light');
+    document.documentElement.setAttribute('data-mode', 'dark');
   }
 })();
 `;

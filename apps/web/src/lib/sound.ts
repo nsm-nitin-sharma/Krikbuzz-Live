@@ -1,10 +1,11 @@
 /**
- * Synthesized Broadcast Cricket Foley (Web Audio API — zero MP3 downloads, zero cost).
- * Produces a realistic willow bat-on-ball knock, stump/bail clatter on wickets,
- * and subtle low-pass stadium swell on sixes & wickets.
- * Strictly opt-in (off by default, toggled via Sound button or `M` key).
+ * Synthesized Broadcast Cricket Foley, Ambient Crowd Murmur & Free Live Radio Voice.
+ * 100% browser-native Web Audio + Web Speech API — zero MP3 downloads, zero paid TTS, ₹0.
+ * Strictly opt-in (off by default; `M` toggles stadium audio, `R` toggles live radio commentary).
  */
 let ctx: AudioContext | null = null;
+let ambienceNode: AudioBufferSourceNode | null = null;
+let ambienceGain: GainNode | null = null;
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -70,9 +71,76 @@ function playTone(freq: number, durationSec: number, peakGain: number, type: Osc
   osc.stop(start + durationSec);
 }
 
+/** Gentle whisper-quiet night-stadium pink-noise murmur bed (looped locally). */
+export function startStadiumAmbience(): void {
+  const audio = getAudioContext();
+  if (!audio || ambienceNode) return;
+
+  const len = audio.sampleRate * 4;
+  const buffer = audio.createBuffer(1, len, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < len; i += 1) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.029;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.95 * b2 + white * 0.048;
+    data[i] = (b0 + b1 + b2 + white * 0.02) * 0.5;
+  }
+
+  const src = audio.createBufferSource();
+  src.buffer = buffer;
+  src.loop = true;
+
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(420, audio.currentTime);
+
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, audio.currentTime);
+  gain.gain.linearRampToValueAtTime(0.028, audio.currentTime + 1.2);
+
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audio.destination);
+  src.start();
+
+  ambienceNode = src;
+  ambienceGain = gain;
+}
+
+export function stopStadiumAmbience(): void {
+  if (ambienceGain && ctx) {
+    const now = ctx.currentTime;
+    ambienceGain.gain.cancelScheduledValues(now);
+    ambienceGain.gain.linearRampToValueAtTime(0.0001, now + 0.35);
+  }
+  const node = ambienceNode;
+  ambienceNode = null;
+  ambienceGain = null;
+  if (node) {
+    setTimeout(() => {
+      try {
+        node.stop();
+      } catch {
+        // Already stopped
+      }
+    }, 400);
+  }
+}
+
 export function playOutcomeCue(kind: 'four' | 'six' | 'wicket'): void {
+  if (ambienceGain && ctx) {
+    const now = ctx.currentTime;
+    const peak = kind === 'four' ? 0.065 : 0.11;
+    ambienceGain.gain.cancelScheduledValues(now);
+    ambienceGain.gain.linearRampToValueAtTime(peak, now + 0.2);
+    ambienceGain.gain.exponentialRampToValueAtTime(0.028, now + 2.4);
+  }
+
   if (kind === 'wicket') {
-    // Timber stump clatter (3 staggered wooden knocks) + dramatic stadium roar swell
     playTone(420, 0.08, 0.08, 'triangle', 0);
     playNoiseBurst(0.07, 1600, 'bandpass', 0.16, 0.0);
     playTone(290, 0.09, 0.07, 'triangle', 0.055);
@@ -86,7 +154,6 @@ export function playOutcomeCue(kind: 'four' | 'six' | 'wicket'): void {
   }
 
   if (kind === 'six') {
-    // Sweet-spot willow thwack + warm stadium swell
     playTone(260, 0.09, 0.09, 'triangle', 0);
     playNoiseBurst(0.05, 1150, 'bandpass', 0.18, 0);
     playNoiseBurst(0.8, 620, 'lowpass', 0.075, 0.07, 0.22);
@@ -97,11 +164,41 @@ export function playOutcomeCue(kind: 'four' | 'six' | 'wicket'): void {
     return;
   }
 
-  // Crisp boundary bat knock + light cheer shimmer
   playTone(220, 0.065, 0.065, 'triangle', 0);
   playNoiseBurst(0.04, 1300, 'bandpass', 0.12, 0);
   playNoiseBurst(0.38, 680, 'lowpass', 0.04, 0.05, 0.1);
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
     navigator.vibrate?.(30);
+  }
+}
+
+/** Free browser-native live radio commentary (prefers Indian / British English voices). */
+export function speakCommentary(text: string): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const voices = synth.getVoices();
+    const preferred =
+      voices.find((v) => /en-IN/i.test(v.lang)) ??
+      voices.find((v) => /en-GB/i.test(v.lang)) ??
+      voices.find((v) => /en/i.test(v.lang));
+    if (preferred) utter.voice = preferred;
+    utter.rate = 1.04;
+    utter.pitch = 0.98;
+    utter.volume = 0.85;
+    synth.speak(utter);
+  } catch {
+    // Graceful no-op on restricted browsers
+  }
+}
+
+export function stopCommentary(): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+  } catch {
+    // No-op
   }
 }
