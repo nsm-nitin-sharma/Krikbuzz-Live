@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import 'dotenv/config';
+import '../config/loadEnv.js';
 import pg from 'pg';
+import { buildPgSsl } from './client.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -17,10 +18,7 @@ async function migrate() {
 
   const client = new pg.Client({
     connectionString: databaseUrl,
-    ssl:
-      databaseUrl.includes('supabase.') || databaseUrl.includes('neon.tech')
-        ? { rejectUnauthorized: true }
-        : undefined,
+    ssl: buildPgSsl(databaseUrl),
   });
 
   await client.connect();

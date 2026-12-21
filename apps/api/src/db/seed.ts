@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import '../config/loadEnv.js';
 import { loadConfig } from '../config/env.js';
 import { createDb } from './client.js';
 import { matches } from './schema.js';
