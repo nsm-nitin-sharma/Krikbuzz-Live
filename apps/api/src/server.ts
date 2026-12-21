@@ -11,6 +11,7 @@ import {
   InMemorySummaryRepository,
   PgSummaryRepository,
 } from './repositories/summaryRepository.js';
+import { InMemoryPushRepository, PgPushRepository } from './repositories/pushRepository.js';
 import { createEventBus } from './ws/pubsub.js';
 import { buildAppBundle } from './app.js';
 
@@ -23,6 +24,7 @@ async function main() {
   let predictionRepository;
   let chatRepository;
   let summaryRepository;
+  let pushRepository;
 
   if (config.DATABASE_URL) {
     const { db, pool } = createDb(config.DATABASE_URL);
@@ -31,6 +33,7 @@ async function main() {
     predictionRepository = new PgPredictionRepository(db);
     chatRepository = new PgChatRepository(db);
     summaryRepository = new PgSummaryRepository(db);
+    pushRepository = new PgPushRepository(db);
     closeDb = async () => {
       await pool.end();
     };
@@ -47,6 +50,7 @@ async function main() {
     });
     chatRepository = new InMemoryChatRepository();
     summaryRepository = new InMemorySummaryRepository();
+    pushRepository = new InMemoryPushRepository();
   }
 
   const eventBus = await createEventBus(config.REDIS_URL, (msg) => console.warn(`[pubsub] ${msg}`));
@@ -57,6 +61,7 @@ async function main() {
     predictionRepository,
     chatRepository,
     summaryRepository,
+    pushRepository,
     eventBus,
   });
 

@@ -9,6 +9,7 @@ import { CommentaryService } from './services/commentaryService.js';
 import { AskService } from './services/askService.js';
 import { SummaryService } from './services/summaryService.js';
 import { PredictionService } from './services/predictionService.js';
+import { PushService } from './services/pushService.js';
 import type { UserRepository } from './repositories/userRepository.js';
 import { InMemoryMatchRepository, type MatchRepository } from './repositories/matchRepository.js';
 import {
@@ -20,6 +21,7 @@ import {
   InMemorySummaryRepository,
   type SummaryRepository,
 } from './repositories/summaryRepository.js';
+import { InMemoryPushRepository, type PushRepository } from './repositories/pushRepository.js';
 import { InMemoryEventBus, type EventBus } from './ws/pubsub.js';
 import { WsHub } from './ws/hub.js';
 import { securityPlugin } from './plugins/security.js';
@@ -31,6 +33,7 @@ import { matchRoutes } from './routes/matches.js';
 import { predictionRoutes } from './routes/predictions.js';
 import { chatRoutes } from './routes/chat.js';
 import { askRoutes } from './routes/ask.js';
+import { pushRoutes } from './routes/push.js';
 
 export interface BuildAppDeps {
   userRepository: UserRepository;
@@ -38,6 +41,7 @@ export interface BuildAppDeps {
   predictionRepository?: PredictionRepository;
   chatRepository?: ChatRepository;
   summaryRepository?: SummaryRepository;
+  pushRepository?: PushRepository;
   eventBus?: EventBus;
 }
 
@@ -72,6 +76,7 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
     });
   const chatRepository = deps.chatRepository ?? new InMemoryChatRepository();
   const summaryRepository = deps.summaryRepository ?? new InMemorySummaryRepository();
+  const pushRepository = deps.pushRepository ?? new InMemoryPushRepository();
   const eventBus = deps.eventBus ?? new InMemoryEventBus();
 
   const aiRouter = new AiRouter(config);
@@ -82,6 +87,7 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
   const commentaryService = new CommentaryService(aiRouter, matchService);
   const askService = new AskService(aiRouter);
   const summaryService = new SummaryService(summaryRepository, aiRouter, eventBus);
+  const pushService = new PushService(pushRepository, config);
 
   // Wire non-blocking lifecycle hooks (NEVER delay live WS ball broadcast!)
   matchService.setHooks({
@@ -93,6 +99,9 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
     },
     onInningsComplete: async (ev) => {
       await summaryService.generateAndSave(ev);
+    },
+    onWicket: async (ev) => {
+      await pushService.notifyWicket(ev);
     },
   });
 
@@ -133,6 +142,7 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
     matchService,
     matchRepository,
   });
+  await fastify.register(pushRoutes, { pushService, matchService });
 
   await matchService.ensureDefaultMatches();
   await authService.ensureSeededAdmin({

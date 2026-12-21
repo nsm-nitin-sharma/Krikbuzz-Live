@@ -8,11 +8,13 @@
     "apps/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/api",
+    "build": "npm run build --workspace=@krikbuzz/shared && npm run build --workspace=@krikbuzz/api && npm run build --workspace=@krikbuzz/web",
     "build:shared": "npm run build --workspace=@krikbuzz/shared",
     "build:api": "npm run build --workspace=@krikbuzz/api",
-    "typecheck": "npm run typecheck --workspace=@krikbuzz/shared && npm run typecheck --workspace=@krikbuzz/api",
+    "build:web": "npm run build --workspace=@krikbuzz/web",
+    "typecheck": "npm run typecheck --workspace=@krikbuzz/shared && npm run typecheck --workspace=@krikbuzz/api && npm run typecheck --workspace=@krikbuzz/web",
     "dev:api": "npm run dev --workspace=@krikbuzz/api",
+    "dev:web": "npm run dev --workspace=@krikbuzz/web",
     "test": "npm run test --workspace=@krikbuzz/shared && npm run test --workspace=@krikbuzz/api",
     "db:generate": "npm run db:generate --workspace=@krikbuzz/api",
     "db:migrate": "npm run db:migrate --workspace=@krikbuzz/api",

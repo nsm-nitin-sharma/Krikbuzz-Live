@@ -393,7 +393,17 @@ export class MatchService {
         return null;
       }
 
-      const raw = customBall ? { ...rollRandomBall(), ...customBall } : rollRandomBall();
+      // Never merge random wicket/extra rolls under an explicit admin/test customBall!
+      const raw = customBall
+        ? {
+            runsBatter: 0,
+            extraType: 'none' as ExtraType,
+            runsExtras: 0,
+            isWicket: false,
+            wicketType: 'none' as WicketType,
+            ...customBall,
+          }
+        : rollRandomBall();
       const extraType: ExtraType = raw.extraType ?? 'none';
       const isLegal = extraType !== 'wide' && extraType !== 'no_ball';
 

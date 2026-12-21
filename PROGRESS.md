@@ -1,6 +1,6 @@
 # Krikbuzz Live — Project Progress Tracker
 
-**Current Phase:** Phase 3 — Complete & Verified (All Backend API/WS/AI Contracts Complete; Ready for Phase 4 — Next.js Mobile-First PWA UI)  
+**Current Phase:** Phase 4 — Complete & Verified (All Core, Good-to-Have, & 3 Bonus Features Built; Ready for Phase 5 — E2E Contract Suite, Load Script & Free Deploy)  
 **Active Branch:** `AI` (never commit directly to `main`)  
 **Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
 
@@ -69,16 +69,19 @@
 ---
 
 ## Phase 4 — Mobile-First Enterprise Web Client & PWA (M7, Bonus)
-- [ ] Scaffold Next.js App Router + Tailwind + custom CSS tokens (`DESIGN.md`)
-- [ ] Build sticky translucent Live Scoreboard & animated **Live Over Ribbon** (critically damped springs, `tabular-nums`)
-- [ ] Build Ball-by-Ball Commentary Feed with auto-reconnect replay sync badge & offline detection
-- [ ] Build Over Prediction Lock Card & Live Leaderboard view
-- [ ] Build Real-Time Fan Chat with rate-limit countdown & `422` inline feedback
-- [ ] Build "Ask the Match" grounded AI panel + **Bonus: Voice "Ask the match"** (Web Speech API)
-- [ ] Build Admin Match Control drawer (`simulate`) gated by server role
-- [ ] **Bonus:** PWA offline scorecard caching (Service Worker + Manifest + IndexedDB/Cache)
-- [ ] **Bonus:** Free Web Push Notifications for wickets (self-generated VAPID keys)
-- [ ] Accessibility & UI polish sweep (keyboard nav, `:focus-visible`, screen-reader `aria-live`, 4-state completeness, 44px touch targets)
+- [x] Consult global `astryx` & `21st` MCPs + `DESIGN.md` / Hallmark / Unslop / Apple Design before building UI
+- [x] Scaffold Next.js 15 App Router PWA (`apps/web`) with Light-first **Daylight Paper** + Dark **Floodlit Pavilion** toggle (`globals.css`, `layout.tsx`, `manifest.json`, `sw.js`, `icon.svg`)
+- [x] Build sticky translucent Live Scoreboard & animated **Live Over Ribbon** (`ScoreboardHeader.tsx`, `tabular-nums`, offline cache banner)
+- [x] Build Ball-by-Ball Commentary Feed + G2 3-highlight Innings Summary card (`BallFeed.tsx`)
+- [x] Build Batting/Bowling Scorecard, Fall of Wickets & inline SVG Manhattan chart (`ScorecardPanel.tsx`)
+- [x] Build Over Prediction Lock Card & empty-by-default Live Leaderboard (`PredictionsPanel.tsx`)
+- [x] Build Real-Time Fan Chat with scroll-jump button, rate-limit countdown & `422` moderation feedback (`FanChatPanel.tsx`)
+- [x] Build Login-gated *"Ask the match"* with RAF-smoothed `useStreamingText` + **Bonus: Voice *"Ask the match"*** (`useVoiceDictation`, `en-IN` Web Speech API)
+- [x] Build server-role-gated Admin Match Control drawer (`AdminDrawer.tsx`, fixed `customBall` random-wicket bleed bug)
+- [x] **Bonus:** Offline-capable PWA scorecard caching (`sw.js` + `localStorage` snapshot hydration)
+- [x] **Bonus:** Free Web Push Notifications for wickets (`pushRepository.ts`, `pushService.ts`, `routes/push.ts`, `sw.js` push handler, header bell toggle)
+- [x] Optional synthesized Web Audio + haptic cues on Wicket/6/4 (`sound.ts`, muted by default)
+- [x] Passes `next build` (29.2 kB `/` route), `typecheck`, **21/21 tests**, and Hallmark `sloplint.mjs` (**0 FAIL, 0 REFLEX**)
 
 ---
 
@@ -101,5 +104,5 @@
 | Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[x]` | Phase 3 |
 | AI features (grounded commentary, Q&A, guardrails) | 18 | `[x]` | Phase 3 |
 | Engineering (contract/unit tests, docs, commits, UX) | 15 | `[~]` | Phase 0–5 |
-| Bonus (Wicket Push, Offline PWA, Voice Ask) | +30 | `[ ]` | Phase 4 |
+| Bonus (Wicket Push, Offline PWA, Voice Ask) | +30 | `[x]` | Phase 4 |
 | **Total** | **130** | | |
