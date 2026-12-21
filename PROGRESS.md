@@ -1,6 +1,6 @@
 # Krikbuzz Live — Project Progress Tracker
 
-**Current Phase:** Phase 0 — Complete (All decisions locked in `docs/DECISIONS.md`; ready to start Phase 1)  
+**Current Phase:** Phase 1 — Complete & Verified (Committed to `AI`; ready for `.env` setup & Phase 2)  
 **Active Branch:** `AI` (never commit directly to `main`)  
 **Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
 
@@ -26,13 +26,15 @@
 ---
 
 ## Phase 1 — Shared Contracts, Database Schema & Auth (M1)
-- [ ] Initialize monorepo workspace (`package.json`, `tsconfig.base.json`, `packages/shared`)
-- [ ] Define Zod validation schemas & TypeScript contracts in `packages/shared`
-- [ ] Design & migrate PostgreSQL schema (`users`, `matches`, `balls`, `predictions`, `chat_messages`, `innings_summaries`, `push_subscriptions`) with strict indexes & unique constraints
-- [ ] Implement `GET /api/health` -> `{ "status": "ok" }`
-- [ ] Implement `POST /api/auth/signup` and `POST /api/auth/login` with Argon2id/bcrypt, JWT Bearer auth, and server-enforced `fan` / `admin` RBAC
-- [ ] Implement security middleware (Helmet headers, strict CORS, auth rate-limiting)
-- [ ] Unit tests for auth, RBAC enforcement, and cricket scoring state machine
+- [x] Initialize monorepo workspace (`package.json`, `tsconfig.base.json`, `packages/shared`, `npm` workspaces)
+- [x] Save verbatim hackathon spec (`docs/HACKATHON_SPEC.md`), root `ARCHITECTURE.md`, `.gitignore`, `.env.example`
+- [x] Define Zod validation schemas & TypeScript contracts in `packages/shared`
+- [x] Implement pure cricket math (`formatOvers`, `computeRunRate`, `computeInningsScorecard`, `toRibbonBall`) & prediction engine (`bucketForRuns`, `scorePrediction`, `isOverLocked`)
+- [x] Design Drizzle PostgreSQL schema & migration SQL (`apps/api/src/db/schema.ts`, `drizzle/0000_init.sql`, `migrate.ts`, `seed.ts`)
+- [x] Implement `GET /api/health` -> `{ "status": "ok" }`
+- [x] Implement `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me` with `scrypt` (`timingSafeEqual`), 24h Bearer JWT, and server-enforced `fan` / `admin` RBAC
+- [x] Implement security middleware (`@fastify/helmet`, strict CORS, rate limiting, generic `401` timing defense, `.strict()` signup blocking `role` escalation) + OpenAPI `/docs`
+- [x] Passing unit & integration tests (`@krikbuzz/shared`: 7/7, `@krikbuzz/api`: 5/5) + clean `build` and `typecheck`
 
 ---
 
@@ -90,7 +92,7 @@
 ## Evaluation Checklist Coverage Map
 | Area | Points | Status | Target Phase |
 | --- | :---: | :---: | --- |
-| Auth & roles (server RBAC) | 10 | `[ ]` | Phase 1 |
+| Auth & roles (server RBAC) | 10 | `[x]` | Phase 1 |
 | Live feed & data model (seq, replay, scorecard) | 12 | `[ ]` | Phase 2 |
 | Realtime (50 clients <1s, reconnect replay) | 20 | `[ ]` | Phase 2 & 5 |
 | Predictions & leaderboard (lock, score, no double) | 15 | `[ ]` | Phase 3 |
