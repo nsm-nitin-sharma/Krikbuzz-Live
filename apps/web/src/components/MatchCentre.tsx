@@ -30,8 +30,8 @@ import { AuthSheet } from './AuthSheet';
 import { AdminDrawer } from './AdminDrawer';
 
 type MobileTab = 'feed' | 'score' | 'predict' | 'social';
+type PressTab = 'predict' | 'chat' | 'ask';
 
-/** Minimal geometric 3-stumps-and-bails cricket mark (one solid color, zero slop). */
 function StumpsMark() {
   return (
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -48,7 +48,7 @@ export function MatchCentre() {
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [activeMatchId, setActiveMatchId] = useState('demo');
   const [mobileTab, setMobileTab] = useState<MobileTab>('feed');
-  const [desktopLeftTab, setDesktopLeftTab] = useState<'feed' | 'score'>('feed');
+  const [pressTab, setPressTab] = useState<PressTab>('predict');
 
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -86,7 +86,6 @@ export function MatchCentre() {
     }
   }, []);
 
-  // Refresh tournament ticker scores periodically
   useEffect(() => {
     let active = true;
     const load = () =>
@@ -104,7 +103,6 @@ export function MatchCentre() {
     };
   }, [activeMatchId]);
 
-  // Crisp keyboard shortcuts: "/" focuses Ask, "t" flips Daylight/Floodlit theme
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -116,6 +114,7 @@ export function MatchCentre() {
 
       if (e.key === '/') {
         e.preventDefault();
+        setPressTab('ask');
         setMobileTab('social');
         setTimeout(() => document.getElementById('ask-match-input')?.focus(), 40);
       } else if (e.key === 't' || e.key === 'T') {
@@ -211,7 +210,7 @@ export function MatchCentre() {
 
   return (
     <div className="app-shell">
-      {/* Editorial Masthead */}
+      {/* Razor Editorial Masthead */}
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand">
@@ -219,7 +218,7 @@ export function MatchCentre() {
               <StumpsMark />
             </span>
             <span className="brand-word">Krikbuzz Live</span>
-            <span className="brand-edition">Live match centre</span>
+            <span className="brand-edition">Live broadcast desk</span>
           </div>
 
           <div className="masthead-actions">
@@ -302,7 +301,7 @@ export function MatchCentre() {
         </div>
       </header>
 
-      {/* Broadcast Match Ticker Strip */}
+      {/* Broadcast Match Ticker */}
       <nav className="ticker-bar" aria-label="Matches">
         <div className="ticker-inner">
           {tickerItems.map((m) => (
@@ -313,10 +312,7 @@ export function MatchCentre() {
               aria-selected={activeMatchId === m.id}
               onClick={() => setActiveMatchId(m.id)}
             >
-              <span
-                className={`live-dot${m.live ? '' : ' live-dot--idle'}`}
-                aria-hidden="true"
-              />
+              <span className={`live-dot${m.live ? '' : ' live-dot--idle'}`} aria-hidden="true" />
               <span className="ticker-teams">{m.teams}</span>
               <span className="ticker-score">{m.score}</span>
             </button>
@@ -324,7 +320,7 @@ export function MatchCentre() {
         </div>
       </nav>
 
-      {/* Full-Bleed Heritage Pavilion Scoreboard Stage */}
+      {/* Cinematic Twilight Stadium Scoreboard Stage */}
       <ScoreboardHeader
         match={stream.match}
         latestBall={latestBall}
@@ -334,60 +330,71 @@ export function MatchCentre() {
         offlineSavedAt={stream.offlineSavedAt}
       />
 
-      {/* Editorial Hairline-Divided Workspace (Zero Box Soup!) */}
-      <main className="editorial-main">
-        {/* Primary Column: Ball Feed / Scorecard + Ask the Match */}
-        <div className="main-column">
-          <div className="rule-tabs desktop-only-flex" role="tablist" aria-label="Primary view">
+      {/* 3-Column Live Broadcast Desk (All 3 zones visible at once on wide desktop!) */}
+      <main className="broadcast-desk">
+        {/* Pane 1: Live Ball-by-Ball Commentary */}
+        <section className={`desk-col ${mobileTab === 'feed' ? 'desk-mobile-show' : 'desk-mobile-hide'}`}>
+          <BallFeed
+            balls={stream.balls}
+            summaries={stream.summaries}
+            loading={stream.loading}
+            error={stream.error}
+          />
+        </section>
+
+        {/* Pane 2: Live Momentum Worm / Overs Chart + Full Scorecard */}
+        <section className={`desk-col desk-col--center ${mobileTab === 'score' ? 'desk-mobile-show' : 'desk-mobile-hide'}`}>
+          <ScorecardPanel match={stream.match} balls={stream.balls} />
+        </section>
+
+        {/* Pane 3: Interactive Press Box (Segmented: Predict | Chat | Ask AI) */}
+        <aside
+          className={`desk-col desk-col--rail ${mobileTab === 'predict' || mobileTab === 'social' ? 'desk-mobile-show' : 'desk-mobile-hide'}`}
+          aria-label="Press box"
+        >
+          <div className="segmented-bar" role="tablist" aria-label="Press box tools">
             <button
               type="button"
               role="tab"
-              className="rule-tab"
-              aria-selected={desktopLeftTab === 'feed'}
-              onClick={() => setDesktopLeftTab('feed')}
+              className={`seg-tab${pressTab === 'predict' ? ' seg-tab--active' : ''}`}
+              aria-selected={pressTab === 'predict'}
+              onClick={() => {
+                setPressTab('predict');
+                setMobileTab('predict');
+              }}
             >
-              Ball by ball
+              Predict
             </button>
             <button
               type="button"
               role="tab"
-              className="rule-tab"
-              aria-selected={desktopLeftTab === 'score'}
-              onClick={() => setDesktopLeftTab('score')}
+              className={`seg-tab${pressTab === 'chat' ? ' seg-tab--active' : ''}`}
+              aria-selected={pressTab === 'chat'}
+              onClick={() => {
+                setPressTab('chat');
+                setMobileTab('social');
+              }}
             >
-              Scorecard & chart
+              Chat
+              {stream.chat.length > 0 ? (
+                <span className="seg-count">{stream.chat.length}</span>
+              ) : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`seg-tab${pressTab === 'ask' ? ' seg-tab--active' : ''}`}
+              aria-selected={pressTab === 'ask'}
+              onClick={() => {
+                setPressTab('ask');
+                setMobileTab('social');
+              }}
+            >
+              Ask AI
             </button>
           </div>
 
-          <div
-            className={`${mobileTab === 'feed' ? 'pane-feed-on-mobile' : 'pane-feed-off-mobile'} ${desktopLeftTab === 'feed' ? 'pane-desk-show' : 'pane-desk-hide'}`}
-          >
-            <BallFeed
-              balls={stream.balls}
-              summaries={stream.summaries}
-              loading={stream.loading}
-              error={stream.error}
-            />
-          </div>
-
-          <div
-            className={`${mobileTab === 'score' ? 'pane-score-on-mobile' : 'pane-score-off-mobile'} ${desktopLeftTab === 'score' ? 'pane-desk-show' : 'pane-desk-hide'}`}
-          >
-            <ScorecardPanel match={stream.match} />
-          </div>
-
-          <div className={mobileTab === 'social' ? '' : 'mobile-hidden'}>
-            <AskMatchPanel
-              matchId={activeMatchId}
-              token={token}
-              onRequireAuth={() => setAuthOpen(true)}
-            />
-          </div>
-        </div>
-
-        {/* Right Press Box Rail: Predictor + Leaderboard + Live Chat */}
-        <aside className="pressbox-rail" aria-label="Press box">
-          <div className={mobileTab === 'predict' ? '' : 'mobile-hidden'}>
+          <div style={{ display: pressTab === 'predict' ? 'block' : 'none' }}>
             <PredictionsPanel
               match={stream.match}
               leaderboard={stream.leaderboard}
@@ -396,7 +403,7 @@ export function MatchCentre() {
             />
           </div>
 
-          <div className={mobileTab === 'social' ? '' : 'mobile-hidden'}>
+          <div style={{ display: pressTab === 'chat' ? 'block' : 'none' }}>
             <FanChatPanel
               matchId={activeMatchId}
               messages={stream.chat}
@@ -407,6 +414,14 @@ export function MatchCentre() {
                   prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
                 )
               }
+            />
+          </div>
+
+          <div style={{ display: pressTab === 'ask' ? 'block' : 'none' }}>
+            <AskMatchPanel
+              matchId={activeMatchId}
+              token={token}
+              onRequireAuth={() => setAuthOpen(true)}
             />
           </div>
         </aside>
@@ -436,7 +451,10 @@ export function MatchCentre() {
           type="button"
           className="mobile-nav-btn"
           aria-current={mobileTab === 'predict' ? 'page' : undefined}
-          onClick={() => setMobileTab('predict')}
+          onClick={() => {
+            setPressTab('predict');
+            setMobileTab('predict');
+          }}
         >
           <Trophy size={18} strokeWidth={1.5} aria-hidden="true" />
           <span>Predict</span>
@@ -445,10 +463,13 @@ export function MatchCentre() {
           type="button"
           className="mobile-nav-btn"
           aria-current={mobileTab === 'social' ? 'page' : undefined}
-          onClick={() => setMobileTab('social')}
+          onClick={() => {
+            if (pressTab === 'predict') setPressTab('chat');
+            setMobileTab('social');
+          }}
         >
           <MessageSquare size={18} strokeWidth={1.5} aria-hidden="true" />
-          <span>Press box</span>
+          <span>Chat & AI</span>
         </button>
       </nav>
 

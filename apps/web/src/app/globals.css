@@ -25,6 +25,10 @@
   --color-pavilion-rule: rgba(244, 242, 235, 0.14);
   --color-pavilion-crease-soft: rgba(244, 242, 235, 0.03);
   --color-pavilion-crease: rgba(244, 242, 235, 0.06);
+  --color-pavilion-scrim-a: rgba(9, 25, 19, 0.88);
+  --color-pavilion-scrim-b: rgba(9, 25, 19, 0.56);
+  --color-pavilion-scrim-c: rgba(9, 25, 19, 0.72);
+  --color-duel-glass: rgba(9, 25, 19, 0.58);
 
   /* Accent: Turf Signal Green & Pavilion Brass */
   --color-accent: #136f4c;
@@ -380,20 +384,31 @@ textarea {
   border-bottom-color: var(--color-four-bright);
 }
 
-/* Subtle painted pitch-lane lines (architectural geometry, NOT glowing blobs) */
-.pavilion-band::before {
-  content: "";
+.pavilion-band--six {
+  border-bottom-color: var(--color-brass-bright);
+}
+
+.pavilion-photo {
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--color-pavilion-crease-soft) 49.8%,
-    var(--color-pavilion-crease) 50%,
-    var(--color-pavilion-crease-soft) 50.2%,
-    transparent 100%
-  );
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
   pointer-events: none;
+  opacity: 0.92;
+}
+
+.pavilion-scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--color-pavilion-scrim-a) 0%,
+    var(--color-pavilion-scrim-b) 56%,
+    var(--color-pavilion-scrim-c) 100%
+  );
 }
 
 .pavilion-inner {
@@ -559,6 +574,161 @@ textarea {
     padding-top: 0;
     padding-left: var(--space-6);
   }
+}
+
+.duel-card {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-control);
+  background-color: var(--color-duel-glass);
+  backdrop-filter: blur(12px);
+  border: var(--rule-hair) solid var(--color-pavilion-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.duel-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.duel-bowler {
+  padding-top: var(--space-2);
+  border-top: var(--rule-hair) solid var(--color-pavilion-rule);
+}
+
+.innings-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.innings-track {
+  width: 96px;
+  height: 4px;
+  border-radius: 999px;
+  background-color: var(--color-pavilion-rule);
+  overflow: hidden;
+}
+
+.innings-fill {
+  height: 100%;
+  background-color: var(--color-brass-bright);
+  transform-origin: left center;
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+
+/* 3-Column Broadcast Desk (Desktop All-At-Once Cockpit!) */
+.broadcast-desk {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1024px) {
+  .broadcast-desk {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(320px, 0.92fr);
+    min-height: calc(100dvh - 340px);
+  }
+}
+
+.desk-col {
+  padding: var(--space-5) var(--space-4);
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .desk-col {
+    padding: var(--space-5);
+  }
+  .desk-col--center {
+    border-left: var(--rule-hair) solid var(--color-rule-strong);
+  }
+  .desk-col--rail {
+    background-color: var(--color-paper-2);
+    border-left: var(--rule-hair) solid var(--color-rule-strong);
+  }
+}
+
+.desk-mobile-hide {
+  display: none;
+}
+
+.desk-mobile-show {
+  display: block;
+}
+
+@media (min-width: 1024px) {
+  .desk-mobile-hide,
+  .desk-mobile-show {
+    display: block;
+  }
+}
+
+/* Press Box Segmented Control */
+.segmented-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  background-color: var(--color-paper-3);
+  margin-bottom: var(--space-4);
+}
+
+.seg-tab {
+  min-height: 36px;
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-tag);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.seg-tab--active {
+  background-color: var(--color-paper-2);
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.seg-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--color-muted);
+}
+
+/* Worm / Overs Mini Toggle */
+.mini-toggle {
+  min-height: 28px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-tag);
+  border: var(--rule-hair) solid var(--color-rule-strong);
+  background: transparent;
+  color: var(--color-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+.mini-toggle--active {
+  background-color: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
 }
 
 .duel-row {
