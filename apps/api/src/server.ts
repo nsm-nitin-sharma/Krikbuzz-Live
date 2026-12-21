@@ -1,33 +1,47 @@
 import { loadConfig } from './config/env.js';
 import { createDb } from './db/client.js';
 import { InMemoryUserRepository, PgUserRepository } from './repositories/userRepository.js';
-import { buildApp } from './app.js';
+import { InMemoryMatchRepository, PgMatchRepository } from './repositories/matchRepository.js';
+import { createEventBus } from './ws/pubsub.js';
+import { buildAppBundle } from './app.js';
 
 async function main() {
   const config = loadConfig();
 
   let closeDb: (() => Promise<void>) | null = null;
   let userRepository;
+  let matchRepository;
 
   if (config.DATABASE_URL) {
     const { db, pool } = createDb(config.DATABASE_URL);
     userRepository = new PgUserRepository(db);
+    matchRepository = new PgMatchRepository(db);
     closeDb = async () => {
       await pool.end();
     };
   } else {
-    // Only allowed in development/test (loadConfig throws in production without DATABASE_URL)
     console.warn(
-      '[krikbuzz-api] DATABASE_URL not set — running with in-memory user repository for local dev.',
+      '[krikbuzz-api] DATABASE_URL not set — running with in-memory repositories for local dev.',
     );
     userRepository = new InMemoryUserRepository();
+    matchRepository = new InMemoryMatchRepository();
   }
 
-  const app = await buildApp(config, { userRepository });
+  const eventBus = await createEventBus(config.REDIS_URL, (msg) => console.warn(`[pubsub] ${msg}`));
+
+  const bundle = await buildAppBundle(config, {
+    userRepository,
+    matchRepository,
+    eventBus,
+  });
+
+  const { fastify, ballSimulator } = bundle;
 
   const shutdown = async (signal: string) => {
-    app.log.info(`Received ${signal}, shutting down gracefully...`);
-    await app.close();
+    fastify.log.info(`Received ${signal}, shutting down gracefully...`);
+    ballSimulator.stopAll();
+    await fastify.close();
+    await eventBus.close();
     if (closeDb) await closeDb();
     process.exit(0);
   };
@@ -35,9 +49,17 @@ async function main() {
   process.on('SIGINT', () => void shutdown('SIGINT'));
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
-  await app.listen({ port: config.PORT, host: config.HOST });
-  app.log.info(`Krikbuzz Live API listening on http://${config.HOST}:${config.PORT}`);
-  app.log.info(`OpenAPI docs available at http://${config.HOST}:${config.PORT}/docs`);
+  await fastify.listen({ port: config.PORT, host: config.HOST });
+
+  // Start the always-live `demo` match simulator (2.5s/ball < 3s contract)
+  if (config.NODE_ENV !== 'test') {
+    ballSimulator.start('demo', 2500);
+  }
+
+  fastify.log.info(`Krikbuzz Live API listening on http://${config.HOST}:${config.PORT}`);
+  fastify.log.info(`WebSocket hub listening on ws://${config.HOST}:${config.PORT}/ws`);
+  fastify.log.info(`OpenAPI docs available at http://${config.HOST}:${config.PORT}/docs`);
+  fastify.log.info(`Pub/Sub mode: ${eventBus.mode}`);
 }
 
 main().catch((err) => {

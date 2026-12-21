@@ -24,6 +24,8 @@ export const openApiPlugin = fp(async (fastify) => {
       tags: [
         { name: 'Health', description: 'Service liveness & readiness' },
         { name: 'Auth', description: 'Signup, login, and session hydration (M1)' },
+        { name: 'Matches', description: 'Live match list, scorecards, and replay balls (M2, M3)' },
+        { name: 'Admin', description: 'Server-enforced admin simulator controls' },
       ],
     },
   });

@@ -1,6 +1,6 @@
 # Krikbuzz Live — Project Progress Tracker
 
-**Current Phase:** Phase 1 — Complete & Verified (Committed to `AI`; ready for `.env` setup & Phase 2)  
+**Current Phase:** Phase 2 — Complete & Verified (Committed to `AI`; ready for Phase 3 — Predictions, Chat & AI)  
 **Active Branch:** `AI` (never commit directly to `main`)  
 **Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
 
@@ -39,15 +39,16 @@
 ---
 
 ## Phase 2 — Live Feed, Ball Simulator & Sub-500ms WebSocket Hub (M2, M3, G1)
-- [ ] Build atomic ball ingestion pipeline (monotonic `seq` per match, legal-ball overs, runs, wickets, run rate, batter/bowler stats)
-- [ ] Build always-live `demo` match simulator (>= 1 ball every 3s, looping seamlessly across innings/matches)
-- [ ] Build admin-only `POST /api/matches/:id/simulate` endpoint (start/stop/step/trigger custom deliveries)
-- [ ] Build `GET /api/matches` and `GET /api/matches/:id/balls?since=<seq>`
-- [ ] Build native `ws` hub at `WS /ws?matchId=<id>&since=<seq>` with:
-  - [ ] Atomic replay-before-live buffer (zero missed or duplicate balls on reconnect)
-  - [ ] Backpressure guard (`bufferedAmount` protection so slow clients never block fan-out)
-  - [ ] Heartbeat ping/pong dead-socket cleanup & connection limits
-- [ ] **G1:** Add Redis Pub/Sub adapter (`ioredis`) enabling horizontal scaling across 2+ WS hub instances (with graceful single-node fallback)
+- [x] Build atomic ball ingestion pipeline (`PgMatchRepository` + `InMemoryMatchRepository`, monotonic `seq` per match, legal-ball overs, runs, wickets, run rate, batter/bowler stats, cycle pruning)
+- [x] Build always-live `demo` match simulator (5-over IND vs AUS, `2.5s/ball`, looping forever with strictly monotonic `seq` across cycles)
+- [x] Build admin-only `POST /api/matches/:id/simulate` endpoint (`start`, `pause`, `step`, `reset`, `set_speed`, custom deliveries)
+- [x] Build `GET /api/matches`, `GET /api/matches/:id`, and `GET /api/matches/:id/balls?since=<seq>`
+- [x] Build native `ws` hub at `WS /ws?matchId=<id>&since=<seq>` with:
+  - [x] Atomic replay-before-live buffer (zero missed or duplicate balls on reconnect)
+  - [x] `O(1)` JSON pre-serialization + backpressure guard (`bufferedAmount` protection)
+  - [x] Heartbeat ping/pong dead-socket cleanup & per-IP connection cap
+- [x] **G1:** Add Redis Pub/Sub adapter (`ioredis`) enabling horizontal scaling across 2+ WS hub instances (with automatic in-memory fallback when `REDIS_URL` is unset)
+- [x] Passing tests (`@krikbuzz/api`: 10/10 including 50-client `<500ms` WS fan-out, reconnect replay, and 2-instance Pub/Sub)
 
 ---
 
@@ -93,8 +94,8 @@
 | Area | Points | Status | Target Phase |
 | --- | :---: | :---: | --- |
 | Auth & roles (server RBAC) | 10 | `[x]` | Phase 1 |
-| Live feed & data model (seq, replay, scorecard) | 12 | `[ ]` | Phase 2 |
-| Realtime (50 clients <1s, reconnect replay) | 20 | `[ ]` | Phase 2 & 5 |
+| Live feed & data model (seq, replay, scorecard) | 12 | `[x]` | Phase 2 |
+| Realtime (50 clients <1s, reconnect replay) | 20 | `[x]` | Phase 2 & 5 |
 | Predictions & leaderboard (lock, score, no double) | 15 | `[ ]` | Phase 3 |
 | Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[ ]` | Phase 3 |
 | AI features (grounded commentary, Q&A, guardrails) | 18 | `[ ]` | Phase 3 |
