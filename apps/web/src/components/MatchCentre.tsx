@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { MatchSummary, PublicUser } from '@krikbuzz/shared';
 import {
   BarChart3,
@@ -32,6 +32,19 @@ import { AdminDrawer } from './AdminDrawer';
 type ViewMode = 'live' | 'scorecard' | 'predict' | 'pressbox';
 type CompanionTab = 'predict' | 'chat' | 'ask';
 
+const NAV_ITEMS: ReadonlyArray<{ id: ViewMode; label: string }> = [
+  { id: 'live', label: 'Live arena' },
+  { id: 'scorecard', label: 'Scorecard' },
+  { id: 'predict', label: 'Predict' },
+  { id: 'pressbox', label: 'Press box' },
+];
+
+const COMPANION_ITEMS: ReadonlyArray<{ id: CompanionTab; label: string }> = [
+  { id: 'predict', label: 'Predict' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'ask', label: 'Ask AI' },
+];
+
 function StumpsMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
@@ -42,6 +55,33 @@ function StumpsMark() {
       <rect x="11" y="2.5" width="5.5" height="1.5" rx="0.75" fill="var(--color-accent)" />
     </svg>
   );
+}
+
+/** Measures active tab button inside a container for buttery Apple-style sliding pill motion. */
+function useSlidingPill<T extends string>(activeKey: T) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [style, setStyle] = useState<{ transform: string; opacity: number }>({
+    transform: 'translateX(4px) scaleX(1)',
+    opacity: 0,
+  });
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const btn = itemRefs.current[activeKey];
+      if (!btn) return;
+      const scale = btn.offsetWidth / 100;
+      setStyle({
+        transform: `translateX(${btn.offsetLeft}px) scaleX(${scale})`,
+        opacity: 1,
+      });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [activeKey]);
+
+  return { containerRef, itemRefs, style };
 }
 
 export function MatchCentre() {
@@ -65,6 +105,21 @@ export function MatchCentre() {
     stream.balls.length > 0
       ? [...stream.balls].sort((a, b) => b.seq - a.seq)[0] ?? null
       : null;
+
+  const navPill = useSlidingPill(view);
+  const compPill = useSlidingPill(companionTab);
+
+  // Re-measure Press box pill if chat count badge changes width
+  useEffect(() => {
+    const btn = navPill.itemRefs.current[view];
+    if (btn) {
+      // slight tick for DOM width update
+      requestAnimationFrame(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream.chat.length]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -212,7 +267,7 @@ export function MatchCentre() {
   return (
     <div className="arena-shell">
       <div className="arena-canvas">
-        {/* Floating Header with Centered Pill Nav Island */}
+        {/* Floating Header with Sliding Pill Nav Island */}
         <header className="floating-header">
           <div className="brand-chip">
             <span style={{ color: 'var(--color-ink)', display: 'inline-flex' }}>
@@ -221,38 +276,33 @@ export function MatchCentre() {
             <span className="brand-name">Krikbuzz</span>
           </div>
 
-          <nav className="nav-island" aria-label="Workspace views">
-            <button
-              type="button"
-              className={`island-tab${view === 'live' ? ' island-tab--active' : ''}`}
-              onClick={() => setView('live')}
-            >
-              Live arena
-            </button>
-            <button
-              type="button"
-              className={`island-tab${view === 'scorecard' ? ' island-tab--active' : ''}`}
-              onClick={() => setView('scorecard')}
-            >
-              Scorecard
-            </button>
-            <button
-              type="button"
-              className={`island-tab${view === 'predict' ? ' island-tab--active' : ''}`}
-              onClick={() => setView('predict')}
-            >
-              Predict
-            </button>
-            <button
-              type="button"
-              className={`island-tab${view === 'pressbox' ? ' island-tab--active' : ''}`}
-              onClick={() => setView('pressbox')}
-            >
-              Press box
-              {stream.chat.length > 0 ? (
-                <span className="island-count">{stream.chat.length}</span>
-              ) : null}
-            </button>
+          <nav
+            ref={navPill.containerRef}
+            className="nav-island"
+            aria-label="Workspace views"
+          >
+            <span
+              className="sliding-pill"
+              aria-hidden="true"
+              style={navPill.style}
+            />
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                ref={(el) => {
+                  navPill.itemRefs.current[item.id] = el;
+                }}
+                type="button"
+                className={`island-tab${view === item.id ? ' island-tab--active' : ''}`}
+                aria-current={view === item.id ? 'page' : undefined}
+                onClick={() => setView(item.id)}
+              >
+                <span>{item.label}</span>
+                {item.id === 'pressbox' && stream.chat.length > 0 ? (
+                  <span className="island-count">{stream.chat.length}</span>
+                ) : null}
+              </button>
+            ))}
           </nav>
 
           <div className="header-dock">
@@ -337,108 +387,110 @@ export function MatchCentre() {
           onSelectBall={jumpToBall}
         />
 
-        {/* Dynamic Focused Views (Airy, Calm, Handcrafted) */}
-        {view === 'live' ? (
-          <div className="arena-split">
-            <BallFeed
-              balls={stream.balls}
-              summaries={stream.summaries}
-              loading={stream.loading}
-              error={stream.error}
-              selectedSeq={selectedSeq}
-            />
+        {/* Dynamic Focused Views with Smooth Entry Transition */}
+        <div key={view} className="view-enter">
+          {view === 'live' ? (
+            <div className="arena-split">
+              <BallFeed
+                balls={stream.balls}
+                summaries={stream.summaries}
+                loading={stream.loading}
+                error={stream.error}
+                selectedSeq={selectedSeq}
+              />
 
-            <aside className="sculpted-card sticky-companion" aria-label="Interactive companion">
-              <div className="pill-switch" role="tablist" aria-label="Companion tools">
-                <button
-                  type="button"
-                  role="tab"
-                  className={`pill-switch-btn${companionTab === 'predict' ? ' pill-switch-btn--active' : ''}`}
-                  aria-selected={companionTab === 'predict'}
-                  onClick={() => setCompanionTab('predict')}
+              <aside className="sculpted-card sticky-companion" aria-label="Interactive companion">
+                <div
+                  ref={compPill.containerRef}
+                  className="pill-switch"
+                  role="tablist"
+                  aria-label="Companion tools"
                 >
-                  Predict
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  className={`pill-switch-btn${companionTab === 'chat' ? ' pill-switch-btn--active' : ''}`}
-                  aria-selected={companionTab === 'chat'}
-                  onClick={() => setCompanionTab('chat')}
-                >
-                  Chat
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  className={`pill-switch-btn${companionTab === 'ask' ? ' pill-switch-btn--active' : ''}`}
-                  aria-selected={companionTab === 'ask'}
-                  onClick={() => setCompanionTab('ask')}
-                >
-                  Ask AI
-                </button>
-              </div>
+                  <span
+                    className="sliding-pill sliding-pill--light"
+                    aria-hidden="true"
+                    style={compPill.style}
+                  />
+                  {COMPANION_ITEMS.map((tab) => (
+                    <button
+                      key={tab.id}
+                      ref={(el) => {
+                        compPill.itemRefs.current[tab.id] = el;
+                      }}
+                      type="button"
+                      role="tab"
+                      className={`pill-switch-btn${companionTab === tab.id ? ' pill-switch-btn--active' : ''}`}
+                      aria-selected={companionTab === tab.id}
+                      onClick={() => setCompanionTab(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-              {companionTab === 'predict' ? (
-                <PredictionsPanel
-                  match={stream.match}
-                  leaderboard={stream.leaderboard}
-                  token={token}
-                  onRequireAuth={() => setAuthOpen(true)}
-                  embedded
-                />
-              ) : companionTab === 'chat' ? (
-                <FanChatPanel
-                  matchId={activeMatchId}
-                  messages={stream.chat}
-                  token={token}
-                  onRequireAuth={() => setAuthOpen(true)}
-                  onMessageSent={(msg) =>
-                    stream.setChat((prev) =>
-                      prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
-                    )
-                  }
-                  embedded
-                />
-              ) : (
-                <AskMatchPanel
-                  matchId={activeMatchId}
-                  token={token}
-                  onRequireAuth={() => setAuthOpen(true)}
-                  embedded
-                />
-              )}
-            </aside>
-          </div>
-        ) : view === 'scorecard' ? (
-          <ScorecardPanel match={stream.match} balls={stream.balls} onSelectBall={jumpToBall} />
-        ) : view === 'predict' ? (
-          <PredictionsPanel
-            match={stream.match}
-            leaderboard={stream.leaderboard}
-            token={token}
-            onRequireAuth={() => setAuthOpen(true)}
-          />
-        ) : (
-          <div className="studio-grid">
-            <FanChatPanel
-              matchId={activeMatchId}
-              messages={stream.chat}
-              token={token}
-              onRequireAuth={() => setAuthOpen(true)}
-              onMessageSent={(msg) =>
-                stream.setChat((prev) =>
-                  prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
-                )
-              }
-            />
-            <AskMatchPanel
-              matchId={activeMatchId}
+                <div key={companionTab} className="view-enter">
+                  {companionTab === 'predict' ? (
+                    <PredictionsPanel
+                      match={stream.match}
+                      leaderboard={stream.leaderboard}
+                      token={token}
+                      onRequireAuth={() => setAuthOpen(true)}
+                      embedded
+                    />
+                  ) : companionTab === 'chat' ? (
+                    <FanChatPanel
+                      matchId={activeMatchId}
+                      messages={stream.chat}
+                      token={token}
+                      onRequireAuth={() => setAuthOpen(true)}
+                      onMessageSent={(msg) =>
+                        stream.setChat((prev) =>
+                          prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
+                        )
+                      }
+                      embedded
+                    />
+                  ) : (
+                    <AskMatchPanel
+                      matchId={activeMatchId}
+                      token={token}
+                      onRequireAuth={() => setAuthOpen(true)}
+                      embedded
+                    />
+                  )}
+                </div>
+              </aside>
+            </div>
+          ) : view === 'scorecard' ? (
+            <ScorecardPanel match={stream.match} balls={stream.balls} onSelectBall={jumpToBall} />
+          ) : view === 'predict' ? (
+            <PredictionsPanel
+              match={stream.match}
+              leaderboard={stream.leaderboard}
               token={token}
               onRequireAuth={() => setAuthOpen(true)}
             />
-          </div>
-        )}
+          ) : (
+            <div className="studio-grid">
+              <FanChatPanel
+                matchId={activeMatchId}
+                messages={stream.chat}
+                token={token}
+                onRequireAuth={() => setAuthOpen(true)}
+                onMessageSent={(msg) =>
+                  stream.setChat((prev) =>
+                    prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
+                  )
+                }
+              />
+              <AskMatchPanel
+                matchId={activeMatchId}
+                token={token}
+                onRequireAuth={() => setAuthOpen(true)}
+              />
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Mobile Floating Pill Dock */}
