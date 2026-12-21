@@ -3,8 +3,23 @@ import type { AppConfig } from './config/env.js';
 import { AuthService } from './services/authService.js';
 import { MatchService } from './services/matchService.js';
 import { BallSimulator } from './services/ballSimulator.js';
+import { AiRouter } from './services/aiRouter.js';
+import { ModerationService } from './services/moderationService.js';
+import { CommentaryService } from './services/commentaryService.js';
+import { AskService } from './services/askService.js';
+import { SummaryService } from './services/summaryService.js';
+import { PredictionService } from './services/predictionService.js';
 import type { UserRepository } from './repositories/userRepository.js';
 import { InMemoryMatchRepository, type MatchRepository } from './repositories/matchRepository.js';
+import {
+  InMemoryPredictionRepository,
+  type PredictionRepository,
+} from './repositories/predictionRepository.js';
+import { InMemoryChatRepository, type ChatRepository } from './repositories/chatRepository.js';
+import {
+  InMemorySummaryRepository,
+  type SummaryRepository,
+} from './repositories/summaryRepository.js';
 import { InMemoryEventBus, type EventBus } from './ws/pubsub.js';
 import { WsHub } from './ws/hub.js';
 import { securityPlugin } from './plugins/security.js';
@@ -13,10 +28,16 @@ import { openApiPlugin } from './plugins/openapi.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
+import { predictionRoutes } from './routes/predictions.js';
+import { chatRoutes } from './routes/chat.js';
+import { askRoutes } from './routes/ask.js';
 
 export interface BuildAppDeps {
   userRepository: UserRepository;
   matchRepository?: MatchRepository;
+  predictionRepository?: PredictionRepository;
+  chatRepository?: ChatRepository;
+  summaryRepository?: SummaryRepository;
   eventBus?: EventBus;
 }
 
@@ -25,6 +46,11 @@ export interface AppBundle {
   authService: AuthService;
   matchService: MatchService;
   ballSimulator: BallSimulator;
+  predictionService: PredictionService;
+  moderationService: ModerationService;
+  askService: AskService;
+  summaryService: SummaryService;
+  aiRouter: AiRouter;
   eventBus: EventBus;
   wsHub: WsHub;
 }
@@ -38,9 +64,38 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
 
   const authService = new AuthService(deps.userRepository);
   const matchRepository = deps.matchRepository ?? new InMemoryMatchRepository();
+  const predictionRepository =
+    deps.predictionRepository ??
+    new InMemoryPredictionRepository(async (userId) => {
+      const u = await deps.userRepository.findById(userId);
+      return u?.name ?? 'Fan';
+    });
+  const chatRepository = deps.chatRepository ?? new InMemoryChatRepository();
+  const summaryRepository = deps.summaryRepository ?? new InMemorySummaryRepository();
   const eventBus = deps.eventBus ?? new InMemoryEventBus();
+
+  const aiRouter = new AiRouter(config);
   const matchService = new MatchService(matchRepository, eventBus);
   const ballSimulator = new BallSimulator(matchService);
+  const predictionService = new PredictionService(predictionRepository, matchService, eventBus);
+  const moderationService = new ModerationService(aiRouter);
+  const commentaryService = new CommentaryService(aiRouter, matchService);
+  const askService = new AskService(aiRouter);
+  const summaryService = new SummaryService(summaryRepository, aiRouter, eventBus);
+
+  // Wire non-blocking lifecycle hooks (NEVER delay live WS ball broadcast!)
+  matchService.setHooks({
+    onBallPersisted: (ball, scorecard) => {
+      commentaryService.scheduleUpgrade(ball, scorecard);
+    },
+    onOverComplete: async (ev) => {
+      await predictionService.scoreCompletedOver(ev);
+    },
+    onInningsComplete: async (ev) => {
+      await summaryService.generateAndSave(ev);
+    },
+  });
+
   const wsHub = new WsHub({
     eventBus,
     getBallsSince: (matchId, sinceSeq) => matchService.getBallsSince(matchId, sinceSeq),
@@ -65,6 +120,19 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
   await fastify.register(healthRoutes);
   await fastify.register(authRoutes, { authService });
   await fastify.register(matchRoutes, { matchService, ballSimulator });
+  await fastify.register(predictionRoutes, { predictionService, matchService });
+  await fastify.register(chatRoutes, {
+    chatRepo: chatRepository,
+    matchService,
+    moderationService,
+    eventBus,
+  });
+  await fastify.register(askRoutes, {
+    askService,
+    summaryService,
+    matchService,
+    matchRepository,
+  });
 
   await matchService.ensureDefaultMatches();
   await authService.ensureSeededAdmin({
@@ -73,7 +141,6 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
     name: config.ADMIN_NAME,
   });
 
-  // Attach native WebSocket server to Fastify's HTTP server
   wsHub.attach(fastify.server);
 
   fastify.addHook('onClose', async () => {
@@ -81,7 +148,19 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
     await wsHub.close();
   });
 
-  return { fastify, authService, matchService, ballSimulator, eventBus, wsHub };
+  return {
+    fastify,
+    authService,
+    matchService,
+    ballSimulator,
+    predictionService,
+    moderationService,
+    askService,
+    summaryService,
+    aiRouter,
+    eventBus,
+    wsHub,
+  };
 }
 
 /** Convenience builder kept for lightweight Phase 1 auth tests. */

@@ -2,6 +2,15 @@ import { loadConfig } from './config/env.js';
 import { createDb } from './db/client.js';
 import { InMemoryUserRepository, PgUserRepository } from './repositories/userRepository.js';
 import { InMemoryMatchRepository, PgMatchRepository } from './repositories/matchRepository.js';
+import {
+  InMemoryPredictionRepository,
+  PgPredictionRepository,
+} from './repositories/predictionRepository.js';
+import { InMemoryChatRepository, PgChatRepository } from './repositories/chatRepository.js';
+import {
+  InMemorySummaryRepository,
+  PgSummaryRepository,
+} from './repositories/summaryRepository.js';
 import { createEventBus } from './ws/pubsub.js';
 import { buildAppBundle } from './app.js';
 
@@ -11,11 +20,17 @@ async function main() {
   let closeDb: (() => Promise<void>) | null = null;
   let userRepository;
   let matchRepository;
+  let predictionRepository;
+  let chatRepository;
+  let summaryRepository;
 
   if (config.DATABASE_URL) {
     const { db, pool } = createDb(config.DATABASE_URL);
     userRepository = new PgUserRepository(db);
     matchRepository = new PgMatchRepository(db);
+    predictionRepository = new PgPredictionRepository(db);
+    chatRepository = new PgChatRepository(db);
+    summaryRepository = new PgSummaryRepository(db);
     closeDb = async () => {
       await pool.end();
     };
@@ -23,8 +38,15 @@ async function main() {
     console.warn(
       '[krikbuzz-api] DATABASE_URL not set — running with in-memory repositories for local dev.',
     );
-    userRepository = new InMemoryUserRepository();
+    const memUsers = new InMemoryUserRepository();
+    userRepository = memUsers;
     matchRepository = new InMemoryMatchRepository();
+    predictionRepository = new InMemoryPredictionRepository(async (id) => {
+      const u = await memUsers.findById(id);
+      return u?.name ?? 'Fan';
+    });
+    chatRepository = new InMemoryChatRepository();
+    summaryRepository = new InMemorySummaryRepository();
   }
 
   const eventBus = await createEventBus(config.REDIS_URL, (msg) => console.warn(`[pubsub] ${msg}`));
@@ -32,10 +54,13 @@ async function main() {
   const bundle = await buildAppBundle(config, {
     userRepository,
     matchRepository,
+    predictionRepository,
+    chatRepository,
+    summaryRepository,
     eventBus,
   });
 
-  const { fastify, ballSimulator } = bundle;
+  const { fastify, ballSimulator, aiRouter } = bundle;
 
   const shutdown = async (signal: string) => {
     fastify.log.info(`Received ${signal}, shutting down gracefully...`);
@@ -59,7 +84,7 @@ async function main() {
   fastify.log.info(`Krikbuzz Live API listening on http://${config.HOST}:${config.PORT}`);
   fastify.log.info(`WebSocket hub listening on ws://${config.HOST}:${config.PORT}/ws`);
   fastify.log.info(`OpenAPI docs available at http://${config.HOST}:${config.PORT}/docs`);
-  fastify.log.info(`Pub/Sub mode: ${eventBus.mode}`);
+  fastify.log.info(`Pub/Sub mode: ${eventBus.mode} | AI providers active: ${aiRouter.hasAnyProvider()}`);
 }
 
 main().catch((err) => {

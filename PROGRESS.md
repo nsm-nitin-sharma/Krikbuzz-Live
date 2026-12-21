@@ -1,6 +1,6 @@
 # Krikbuzz Live — Project Progress Tracker
 
-**Current Phase:** Phase 2 — Complete & Verified (Committed to `AI`; ready for Phase 3 — Predictions, Chat & AI)  
+**Current Phase:** Phase 3 — Complete & Verified (All Backend API/WS/AI Contracts Complete; Ready for Phase 4 — Next.js Mobile-First PWA UI)  
 **Active Branch:** `AI` (never commit directly to `main`)  
 **Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
 
@@ -53,17 +53,18 @@
 ---
 
 ## Phase 3 — Predictions, Leaderboard, Fan Chat & AI Services (M4, M5, M6, G2)
-- [ ] **M4 Predictions & Leaderboard:**
-  - [ ] `POST /api/matches/:id/predictions` (`0-5`, `6-10`, `11+`), server-side over-locking when over starts, DB unique constraint preventing double predictions
-  - [ ] Automated over-end scoring (`10` exact bucket, `3` adjacent bucket) & live `GET /api/matches/:id/leaderboard` + WS leaderboard delta push
-- [ ] **M5 Fan Chat:**
-  - [ ] `POST /api/matches/:id/chat` with strict sliding-window rate limit (`5 messages / 10 seconds`)
-  - [ ] Multi-layer AI moderation (instant deterministic filter + fast free-tier LLM classifier) blocking abuse with `HTTP 422`
-  - [ ] Real-time chat fan-out over WS
-- [ ] **M6 & G2 AI Engine (Free-Tier Resilient Router: Groq -> Gemini -> Deterministic Fallback):**
-  - [ ] **M6a:** Non-blocking 1-line ball commentary generated strictly from ball data (never delays ball WS fan-out)
-  - [ ] **M6b:** `POST /api/matches/:id/ask` — deterministic match-stats engine + grounded LLM phrasing + strict refusal guardrails for unanswerable questions
-  - [ ] **G2:** AI innings summary with 3 highlights generated automatically on innings end
+- [x] **M4 Predictions & Leaderboard:**
+  - [x] `POST /api/matches/:id/predictions` (`0-5`, `6-10`, `11+`), server-side over-locking (including first-ball wide lock), DB unique constraint rejecting duplicates with `HTTP 409`, `GET /api/matches/:id/predictions/me`
+  - [x] Automated over-end scoring (`10` exact / `3` adjacent / `0` miss) & live `GET /api/matches/:id/leaderboard` (strictly empty initially) + WS leaderboard push
+- [x] **M5 Fan Chat:**
+  - [x] `GET /api/matches/:id/chat` (last 50) & `POST /api/matches/:id/chat` with exact sliding-window rate limit (`5 messages / 10 seconds`, `HTTP 429` + `Retry-After`)
+  - [x] Dual-layer moderation (de-obfuscated English + Hindi/Hinglish local filter + Groq/Gemini JSON classifier) blocking abuse/links/injection with `HTTP 422`
+  - [x] Real-time chat fan-out over WS
+- [x] **M6 & G2 AI Engine (Resilient Router: Groq -> Gemini -> Deterministic Fallback + Circuit Breaker):**
+  - [x] **M6a:** Non-blocking 1-line ball commentary upgrade (`"type": "commentary"`) generated strictly from single-delivery JSON data
+  - [x] **M6b:** `POST /api/matches/:id/ask` (auth-gated + `6 reqs / 60s` quota shield) — deterministic stats + Hindi/Hinglish support + refusal guardrails + `verifyNumericGrounding` hallucination blocker
+  - [x] **G2:** AI innings summary with 3 grounded highlights auto-generated on innings end (`GET /api/matches/:id/summaries` + WS push)
+- [x] Passing tests (`@krikbuzz/shared`: 7/7, `@krikbuzz/api`: 14/14) + clean `build` and `typecheck`
 
 ---
 
@@ -96,9 +97,9 @@
 | Auth & roles (server RBAC) | 10 | `[x]` | Phase 1 |
 | Live feed & data model (seq, replay, scorecard) | 12 | `[x]` | Phase 2 |
 | Realtime (50 clients <1s, reconnect replay) | 20 | `[x]` | Phase 2 & 5 |
-| Predictions & leaderboard (lock, score, no double) | 15 | `[ ]` | Phase 3 |
-| Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[ ]` | Phase 3 |
-| AI features (grounded commentary, Q&A, guardrails) | 18 | `[ ]` | Phase 3 |
+| Predictions & leaderboard (lock, score, no double) | 15 | `[x]` | Phase 3 |
+| Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[x]` | Phase 3 |
+| AI features (grounded commentary, Q&A, guardrails) | 18 | `[x]` | Phase 3 |
 | Engineering (contract/unit tests, docs, commits, UX) | 15 | `[~]` | Phase 0–5 |
 | Bonus (Wicket Push, Offline PWA, Voice Ask) | +30 | `[ ]` | Phase 4 |
 | **Total** | **130** | | |
