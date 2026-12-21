@@ -1,18 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Barlow_Condensed, Instrument_Sans, JetBrains_Mono } from 'next/font/google';
+import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
-const barlowCondensed = Barlow_Condensed({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-barlow-condensed',
-  display: 'swap',
-});
-
-const instrumentSans = Instrument_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  variable: '--font-instrument-sans',
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plus-jakarta',
   display: 'swap',
 });
 
@@ -24,14 +17,14 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'Krikbuzz Live — Live cricket match centre',
+  title: 'Krikbuzz Live — Cricket match centre',
   description:
-    'Broadcast-grade real-time cricket match centre with ball-by-ball replay, live over predictions, moderated fan chat, and grounded match Q&A.',
+    'Live ball-by-ball cricket match centre with real-time replay, interactive over predictions, moderated fan chat, and grounded match Q&A.',
   manifest: '/manifest.json',
 };
 
 export const viewport: Viewport = {
-  themeColor: '#0e281d',
+  themeColor: '#f4f4f1',
   width: 'device-width',
   initialScale: 1,
 };
@@ -51,7 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${barlowCondensed.variable} ${instrumentSans.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

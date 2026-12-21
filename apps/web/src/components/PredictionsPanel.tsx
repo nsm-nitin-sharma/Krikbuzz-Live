@@ -9,11 +9,12 @@ interface PredictionsPanelProps {
   leaderboard: LeaderboardEntry[];
   token: string | null;
   onRequireAuth: () => void;
+  embedded?: boolean;
 }
 
 const BUCKETS: ReadonlyArray<{ value: PredictionBucket; hint: string }> = [
-  { value: '0-5', hint: 'Tight over' },
-  { value: '6-10', hint: 'Balanced' },
+  { value: '0-5', hint: 'Tight' },
+  { value: '6-10', hint: 'Steady' },
   { value: '11+', hint: 'Big over' },
 ];
 
@@ -22,6 +23,7 @@ export function PredictionsPanel({
   leaderboard,
   token,
   onRequireAuth,
+  embedded = false,
 }: PredictionsPanelProps) {
   const [selected, setSelected] = useState<PredictionBucket>('6-10');
   const [myPredictions, setMyPredictions] = useState<UserPredictionItem[]>([]);
@@ -81,7 +83,7 @@ export function PredictionsPanel({
       setMyPredictions((prev) => [res.prediction, ...prev]);
       setFeedback({
         kind: 'ok',
-        text: `Locked ${selected} runs for Over ${nextOpenOver}. Exact earns 10 pts, adjacent 3 pts.`,
+        text: `Locked ${selected} for Over ${nextOpenOver}. Exact earns 10 pts, adjacent 3.`,
       });
     } catch (err) {
       setFeedback({
@@ -93,24 +95,23 @@ export function PredictionsPanel({
     }
   }
 
-  return (
-    <section className="ledger-section" aria-label="Over predictions and leaderboard">
-      <div className="ledger-head">
-        <h2 className="ledger-title">Over predictor</h2>
+  const content = (
+    <>
+      <div className="card-head">
+        <h2 className="card-title">Over predictor</h2>
         <span className="meta-text mono">
-          {hasOpenOver ? `Inn ${match.currentInnings} · Over ${nextOpenOver}` : 'Closed'}
+          {hasOpenOver ? `Inn ${match.currentInnings} · Ov ${nextOpenOver}` : 'Closed'}
         </span>
       </div>
 
-      {/* Live Over Run-Bucket Visualizer */}
       {sc.currentOverStarted ? (
-        <div style={{ paddingBottom: 8 }}>
+        <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
             <span className="meta-text">
-              Live Over {activeOverNum} meter
-              {activePick ? ` · Your pick: ${activePick.bucket}` : ''}
+              Live Over {activeOverNum}
+              {activePick ? ` · Pick: ${activePick.bucket}` : ''}
             </span>
-            <span className="meta-text mono" style={{ fontWeight: 600, color: 'var(--color-ink)' }}>
+            <span className="meta-text mono" style={{ color: 'var(--color-ink)', fontWeight: 600 }}>
               {activeOverRuns} runs
             </span>
           </div>
@@ -128,22 +129,21 @@ export function PredictionsPanel({
         </div>
       ) : null}
 
-      {/* Prediction Controls */}
       {!hasOpenOver ? (
         <p className="meta-text" style={{ margin: 0 }}>
-          All overs for this innings are locked. Next window opens with the next innings.
+          All overs for this innings are locked. Next window opens next innings.
         </p>
       ) : existingForOpen ? (
         <div className="banner banner--ok">
           <span>
-            Locked for Over {nextOpenOver}: <strong>{existingForOpen.bucket} runs</strong>
+            Locked Over {nextOpenOver}: <strong>{existingForOpen.bucket} runs</strong>
           </span>
           <span className="mono" style={{ fontSize: 12 }}>10 / 3 pts</span>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <p className="meta-text" style={{ margin: 0 }}>
-            Predict total runs in Over {nextOpenOver} (extras count). Locks when ball 1 bowls.
+            Call the runs bucket for Over {nextOpenOver}. Locks on the first delivery.
           </p>
           <div className="bucket-grid" role="group" aria-label="Select runs bucket">
             {BUCKETS.map((b) => (
@@ -168,7 +168,7 @@ export function PredictionsPanel({
             {token
               ? submitting
                 ? 'Locking...'
-                : `Lock Over ${nextOpenOver} (${selected} runs)`
+                : `Lock Over ${nextOpenOver} (${selected})`
               : 'Sign in to predict'}
           </button>
         </div>
@@ -181,20 +181,16 @@ export function PredictionsPanel({
       ) : null}
 
       {myPredictions.length > 0 ? (
-        <div style={{ paddingTop: 8, borderTop: '1px solid var(--color-rule)' }}>
-          <div className="meta-text" style={{ marginBottom: 4, fontWeight: 600 }}>Your picks</div>
+        <div style={{ paddingTop: 10, borderTop: '1px solid var(--color-rule)' }}>
+          <div className="meta-text" style={{ marginBottom: 4, fontWeight: 500 }}>Your picks</div>
           <ul className="row-list">
-            {myPredictions.slice(0, 4).map((p) => (
-              <li
-                key={p.id}
-                className="row-item"
-                style={{ padding: '6px 0', justifyContent: 'space-between' }}
-              >
+            {myPredictions.slice(0, 3).map((p) => (
+              <li key={p.id} className="row-item">
                 <span className="mono" style={{ fontSize: 12 }}>
                   I{p.innings}·Ov {p.over}: {p.bucket}
                 </span>
                 <span className="meta-text mono">
-                  {p.status === 'scored' ? `${p.actualRuns} runs · +${p.pointsAwarded} pts` : 'Locked'}
+                  {p.status === 'scored' ? `${p.actualRuns}r · +${p.pointsAwarded}` : 'Locked'}
                 </span>
               </li>
             ))}
@@ -202,19 +198,18 @@ export function PredictionsPanel({
         </div>
       ) : null}
 
-      {/* Live Leaderboard */}
-      <div style={{ marginTop: 12 }}>
-        <div className="ledger-head" style={{ borderBottomWidth: 1 }}>
-          <h3 className="ledger-title" style={{ fontSize: 18 }}>Leaderboard</h3>
-          <span className="meta-text mono">{leaderboard.length} ranked</span>
+      <div style={{ paddingTop: 10, borderTop: '1px solid var(--color-rule)' }}>
+        <div className="card-head" style={{ marginBottom: 8 }}>
+          <h3 className="card-title" style={{ fontSize: 15 }}>Leaderboard</h3>
+          <span className="meta-text mono">{leaderboard.length}</span>
         </div>
 
         {leaderboard.length === 0 ? (
-          <p className="meta-text" style={{ margin: '10px 0 0 0' }}>
-            No scored predictions yet. Lock an upcoming over to lead the table.
+          <p className="meta-text" style={{ margin: 0 }}>
+            No scored picks yet. Lock an upcoming over to claim #1.
           </p>
         ) : (
-          <div className="table-wrap" style={{ marginTop: 4 }}>
+          <div className="table-wrap">
             <table className="ledger-table">
               <thead>
                 <tr>
@@ -238,6 +233,9 @@ export function PredictionsPanel({
           </div>
         )}
       </div>
-    </section>
+    </>
   );
+
+  if (embedded) return <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>{content}</div>;
+  return <section className="sculpted-card" aria-label="Over predictions and leaderboard">{content}</section>;
 }

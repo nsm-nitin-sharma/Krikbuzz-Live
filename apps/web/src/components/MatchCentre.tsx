@@ -29,17 +29,17 @@ import { AskMatchPanel } from './AskMatchPanel';
 import { AuthSheet } from './AuthSheet';
 import { AdminDrawer } from './AdminDrawer';
 
-type MobileTab = 'feed' | 'score' | 'predict' | 'social';
-type PressTab = 'predict' | 'chat' | 'ask';
+type ViewMode = 'live' | 'scorecard' | 'predict' | 'pressbox';
+type CompanionTab = 'predict' | 'chat' | 'ask';
 
 function StumpsMark() {
   return (
-    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-      <rect x="4" y="4" width="2" height="13" rx="0.5" fill="currentColor" />
-      <rect x="9" y="4" width="2" height="13" rx="0.5" fill="currentColor" />
-      <rect x="14" y="4" width="2" height="13" rx="0.5" fill="currentColor" />
-      <rect x="3.5" y="2.5" width="5.5" height="1.5" rx="0.5" fill="var(--color-brass-bright)" />
-      <rect x="11" y="2.5" width="5.5" height="1.5" rx="0.5" fill="var(--color-brass-bright)" />
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <rect x="4" y="4" width="2" height="13" rx="1" fill="currentColor" />
+      <rect x="9" y="4" width="2" height="13" rx="1" fill="currentColor" />
+      <rect x="14" y="4" width="2" height="13" rx="1" fill="currentColor" />
+      <rect x="3.5" y="2.5" width="5.5" height="1.5" rx="0.75" fill="var(--color-accent)" />
+      <rect x="11" y="2.5" width="5.5" height="1.5" rx="0.75" fill="var(--color-accent)" />
     </svg>
   );
 }
@@ -47,8 +47,9 @@ function StumpsMark() {
 export function MatchCentre() {
   const [matches, setMatches] = useState<MatchSummary[]>([]);
   const [activeMatchId, setActiveMatchId] = useState('demo');
-  const [mobileTab, setMobileTab] = useState<MobileTab>('feed');
-  const [pressTab, setPressTab] = useState<PressTab>('predict');
+  const [view, setView] = useState<ViewMode>('live');
+  const [companionTab, setCompanionTab] = useState<CompanionTab>('predict');
+  const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
 
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -106,20 +107,15 @@ export function MatchCentre() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const typing =
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.isContentEditable;
-      if (typing) return;
-
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA' || target?.isContentEditable) {
+        return;
+      }
       if (e.key === '/') {
         e.preventDefault();
-        setPressTab('ask');
-        setMobileTab('social');
-        setTimeout(() => document.getElementById('ask-match-input')?.focus(), 40);
+        setView('pressbox');
+        setTimeout(() => document.getElementById('ask-match-input')?.focus(), 50);
       } else if (e.key === 't' || e.key === 'T') {
-        const next =
-          document.documentElement.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
+        const next = document.documentElement.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
         setTheme(next);
         document.documentElement.setAttribute('data-mode', next);
         localStorage.setItem('krikbuzz-theme', next);
@@ -128,6 +124,15 @@ export function MatchCentre() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  function jumpToBall(seq: number) {
+    setView('live');
+    setSelectedSeq(seq);
+    setTimeout(() => {
+      document.getElementById(`ball-seq-${seq}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    setTimeout(() => setSelectedSeq((cur) => (cur === seq ? null : cur)), 2400);
+  }
 
   function toggleTheme() {
     const next = theme === 'light' ? 'dark' : 'light';
@@ -156,11 +161,7 @@ export function MatchCentre() {
       setAuthOpen(true);
       return;
     }
-    if (
-      typeof window === 'undefined' ||
-      !('serviceWorker' in navigator) ||
-      !('PushManager' in window)
-    ) {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !('PushManager' in window)) {
       stream.pushToast('Push notifications are not supported in this browser.');
       return;
     }
@@ -183,227 +184,243 @@ export function MatchCentre() {
       });
       await api.subscribePush(activeMatchId, sub.toJSON(), token);
       setPushSubscribed(true);
-      stream.pushToast('Wicket alerts enabled for this match.');
+      stream.pushToast('Wicket alerts enabled.');
     } catch {
       stream.pushToast('Could not enable wicket alerts.');
     }
   }
 
-  const tickerItems =
+  const matchPills =
     matches.length > 0
       ? matches.map((m) => {
-          const liveMatch = m.id === activeMatchId && stream.match ? stream.match : m;
+          const liveM = m.id === activeMatchId && stream.match ? stream.match : m;
           const score =
-            liveMatch.scorecard.legalBalls > 0 || liveMatch.scorecard.runs > 0
-              ? `${liveMatch.scorecard.battingTeam} ${liveMatch.scorecard.runs}/${liveMatch.scorecard.wickets} (${liveMatch.scorecard.overs})`
-              : liveMatch.status === 'completed'
+            liveM.scorecard.legalBalls > 0 || liveM.scorecard.runs > 0
+              ? `${liveM.scorecard.battingTeam} ${liveM.scorecard.runs}/${liveM.scorecard.wickets}`
+              : liveM.status === 'completed'
                 ? 'Final'
-                : 'Sandbox';
+                : 'Ready';
           return {
             id: m.id,
             teams: `${m.teamA} v ${m.teamB}`,
             score,
-            live: liveMatch.status === 'live' || liveMatch.status === 'innings_break',
+            live: liveM.status === 'live' || liveM.status === 'innings_break',
           };
         })
       : [{ id: 'demo', teams: 'IND v AUS', score: 'Live', live: true }];
 
   return (
-    <div className="app-shell">
-      {/* Razor Editorial Masthead */}
-      <header className="masthead">
-        <div className="masthead-inner">
-          <div className="brand">
-            <span style={{ color: 'var(--color-accent)', display: 'inline-flex' }}>
+    <div className="arena-shell">
+      <div className="arena-canvas">
+        {/* Floating Header with Centered Pill Nav Island */}
+        <header className="floating-header">
+          <div className="brand-chip">
+            <span style={{ color: 'var(--color-ink)', display: 'inline-flex' }}>
               <StumpsMark />
             </span>
-            <span className="brand-word">Krikbuzz Live</span>
-            <span className="brand-edition">Live broadcast desk</span>
+            <span className="brand-name">Krikbuzz</span>
           </div>
 
-          <div className="masthead-actions">
+          <nav className="nav-island" aria-label="Workspace views">
             <button
               type="button"
-              className={`btn-icon${soundEnabled ? ' btn-icon--active' : ''}`}
-              onClick={() => setSoundEnabled((s) => !s)}
-              aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
-              aria-pressed={soundEnabled}
-              title={soundEnabled ? 'Sound cues on' : 'Sound cues off'}
+              className={`island-tab${view === 'live' ? ' island-tab--active' : ''}`}
+              onClick={() => setView('live')}
             >
-              {soundEnabled ? (
-                <Volume2 size={17} strokeWidth={1.5} aria-hidden="true" />
-              ) : (
-                <VolumeX size={17} strokeWidth={1.5} aria-hidden="true" />
-              )}
+              Live arena
             </button>
-
             <button
               type="button"
-              className={`btn-icon${pushSubscribed ? ' btn-icon--active' : ''}`}
-              onClick={() => void handleEnablePush()}
-              aria-label="Enable wicket push notifications"
-              title={pushSubscribed ? 'Wicket alerts active' : 'Enable wicket alerts'}
+              className={`island-tab${view === 'scorecard' ? ' island-tab--active' : ''}`}
+              onClick={() => setView('scorecard')}
             >
-              {pushSubscribed ? (
-                <Bell size={17} strokeWidth={1.5} aria-hidden="true" />
-              ) : (
-                <BellOff size={17} strokeWidth={1.5} aria-hidden="true" />
-              )}
+              Scorecard
             </button>
-
             <button
               type="button"
-              className="btn-icon"
-              onClick={toggleTheme}
-              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-              title={theme === 'light' ? 'Night floodlights (T)' : 'Daylight ledger (T)'}
-            >
-              {theme === 'light' ? (
-                <Moon size={17} strokeWidth={1.5} aria-hidden="true" />
-              ) : (
-                <Sun size={17} strokeWidth={1.5} aria-hidden="true" />
-              )}
-            </button>
-
-            {user?.role === 'admin' ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => setAdminOpen(true)}
-                aria-label="Open admin simulator controls"
-              >
-                <SlidersHorizontal size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className="label-desktop">Admin</span>
-              </button>
-            ) : null}
-
-            {user ? (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={handleLogout}
-                title={`Signed in as ${user.name} (${user.role})`}
-              >
-                <LogOut size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span className="label-desktop">{user.name}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => setAuthOpen(true)}
-              >
-                <User size={14} strokeWidth={1.5} aria-hidden="true" />
-                <span>Sign in</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </header>
-
-      {/* Broadcast Match Ticker */}
-      <nav className="ticker-bar" aria-label="Matches">
-        <div className="ticker-inner">
-          {tickerItems.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              className="ticker-item"
-              aria-selected={activeMatchId === m.id}
-              onClick={() => setActiveMatchId(m.id)}
-            >
-              <span className={`live-dot${m.live ? '' : ' live-dot--idle'}`} aria-hidden="true" />
-              <span className="ticker-teams">{m.teams}</span>
-              <span className="ticker-score">{m.score}</span>
-            </button>
-          ))}
-        </div>
-      </nav>
-
-      {/* Cinematic Twilight Stadium Scoreboard Stage */}
-      <ScoreboardHeader
-        match={stream.match}
-        latestBall={latestBall}
-        loading={stream.loading}
-        connection={stream.connection}
-        lastSeq={stream.lastSeq}
-        offlineSavedAt={stream.offlineSavedAt}
-      />
-
-      {/* 3-Column Live Broadcast Desk (All 3 zones visible at once on wide desktop!) */}
-      <main className="broadcast-desk">
-        {/* Pane 1: Live Ball-by-Ball Commentary */}
-        <section className={`desk-col ${mobileTab === 'feed' ? 'desk-mobile-show' : 'desk-mobile-hide'}`}>
-          <BallFeed
-            balls={stream.balls}
-            summaries={stream.summaries}
-            loading={stream.loading}
-            error={stream.error}
-          />
-        </section>
-
-        {/* Pane 2: Live Momentum Worm / Overs Chart + Full Scorecard */}
-        <section className={`desk-col desk-col--center ${mobileTab === 'score' ? 'desk-mobile-show' : 'desk-mobile-hide'}`}>
-          <ScorecardPanel match={stream.match} balls={stream.balls} />
-        </section>
-
-        {/* Pane 3: Interactive Press Box (Segmented: Predict | Chat | Ask AI) */}
-        <aside
-          className={`desk-col desk-col--rail ${mobileTab === 'predict' || mobileTab === 'social' ? 'desk-mobile-show' : 'desk-mobile-hide'}`}
-          aria-label="Press box"
-        >
-          <div className="segmented-bar" role="tablist" aria-label="Press box tools">
-            <button
-              type="button"
-              role="tab"
-              className={`seg-tab${pressTab === 'predict' ? ' seg-tab--active' : ''}`}
-              aria-selected={pressTab === 'predict'}
-              onClick={() => {
-                setPressTab('predict');
-                setMobileTab('predict');
-              }}
+              className={`island-tab${view === 'predict' ? ' island-tab--active' : ''}`}
+              onClick={() => setView('predict')}
             >
               Predict
             </button>
             <button
               type="button"
-              role="tab"
-              className={`seg-tab${pressTab === 'chat' ? ' seg-tab--active' : ''}`}
-              aria-selected={pressTab === 'chat'}
-              onClick={() => {
-                setPressTab('chat');
-                setMobileTab('social');
-              }}
+              className={`island-tab${view === 'pressbox' ? ' island-tab--active' : ''}`}
+              onClick={() => setView('pressbox')}
             >
-              Chat
+              Press box
               {stream.chat.length > 0 ? (
-                <span className="seg-count">{stream.chat.length}</span>
+                <span className="island-count">{stream.chat.length}</span>
               ) : null}
+            </button>
+          </nav>
+
+          <div className="header-dock">
+            <button
+              type="button"
+              className={`dock-btn${soundEnabled ? ' dock-btn--active' : ''}`}
+              onClick={() => setSoundEnabled((s) => !s)}
+              aria-label={soundEnabled ? 'Mute sound cues' : 'Enable sound cues'}
+              aria-pressed={soundEnabled}
+            >
+              {soundEnabled ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
             </button>
             <button
               type="button"
-              role="tab"
-              className={`seg-tab${pressTab === 'ask' ? ' seg-tab--active' : ''}`}
-              aria-selected={pressTab === 'ask'}
-              onClick={() => {
-                setPressTab('ask');
-                setMobileTab('social');
-              }}
+              className={`dock-btn${pushSubscribed ? ' dock-btn--active' : ''}`}
+              onClick={() => void handleEnablePush()}
+              aria-label="Enable wicket alerts"
             >
-              Ask AI
+              {pushSubscribed ? <Bell size={16} strokeWidth={1.5} /> : <BellOff size={16} strokeWidth={1.5} />}
             </button>
+            <button
+              type="button"
+              className="dock-btn"
+              onClick={toggleTheme}
+              aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+              title="Toggle theme (T)"
+            >
+              {theme === 'light' ? <Moon size={16} strokeWidth={1.5} /> : <Sun size={16} strokeWidth={1.5} />}
+            </button>
+            {user?.role === 'admin' ? (
+              <button
+                type="button"
+                className="dock-btn"
+                onClick={() => setAdminOpen(true)}
+                aria-label="Open admin simulator"
+                title="Admin controls"
+              >
+                <SlidersHorizontal size={16} strokeWidth={1.5} />
+              </button>
+            ) : null}
+            {user ? (
+              <button type="button" className="dock-cta" onClick={handleLogout} title={`Signed in as ${user.name}`}>
+                <LogOut size={14} strokeWidth={1.5} />
+                <span className="label-desktop">{user.name}</span>
+              </button>
+            ) : (
+              <button type="button" className="dock-cta" onClick={() => setAuthOpen(true)}>
+                <User size={14} strokeWidth={1.5} />
+                <span>Sign in</span>
+              </button>
+            )}
           </div>
+        </header>
 
-          <div style={{ display: pressTab === 'predict' ? 'block' : 'none' }}>
-            <PredictionsPanel
-              match={stream.match}
-              leaderboard={stream.leaderboard}
-              token={token}
-              onRequireAuth={() => setAuthOpen(true)}
+        {/* Match Selector Capsules */}
+        <div className="match-pills" role="tablist" aria-label="Matches">
+          {matchPills.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={activeMatchId === m.id}
+              className={`match-pill${activeMatchId === m.id ? ' match-pill--active' : ''}`}
+              onClick={() => setActiveMatchId(m.id)}
+            >
+              <span className={`status-dot${m.live ? ' status-dot--live' : ''}`} aria-hidden="true" />
+              <span>{m.teams}</span>
+              <span className="match-pill-score">{m.score}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Centerpiece: Cinema Twilight Stadium Stage */}
+        <ScoreboardHeader
+          match={stream.match}
+          balls={stream.balls}
+          latestBall={latestBall}
+          loading={stream.loading}
+          connection={stream.connection}
+          lastSeq={stream.lastSeq}
+          offlineSavedAt={stream.offlineSavedAt}
+          onSelectBall={jumpToBall}
+        />
+
+        {/* Dynamic Focused Views (Airy, Calm, Handcrafted) */}
+        {view === 'live' ? (
+          <div className="arena-split">
+            <BallFeed
+              balls={stream.balls}
+              summaries={stream.summaries}
+              loading={stream.loading}
+              error={stream.error}
+              selectedSeq={selectedSeq}
             />
-          </div>
 
-          <div style={{ display: pressTab === 'chat' ? 'block' : 'none' }}>
+            <aside className="sculpted-card sticky-companion" aria-label="Interactive companion">
+              <div className="pill-switch" role="tablist" aria-label="Companion tools">
+                <button
+                  type="button"
+                  role="tab"
+                  className={`pill-switch-btn${companionTab === 'predict' ? ' pill-switch-btn--active' : ''}`}
+                  aria-selected={companionTab === 'predict'}
+                  onClick={() => setCompanionTab('predict')}
+                >
+                  Predict
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className={`pill-switch-btn${companionTab === 'chat' ? ' pill-switch-btn--active' : ''}`}
+                  aria-selected={companionTab === 'chat'}
+                  onClick={() => setCompanionTab('chat')}
+                >
+                  Chat
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  className={`pill-switch-btn${companionTab === 'ask' ? ' pill-switch-btn--active' : ''}`}
+                  aria-selected={companionTab === 'ask'}
+                  onClick={() => setCompanionTab('ask')}
+                >
+                  Ask AI
+                </button>
+              </div>
+
+              {companionTab === 'predict' ? (
+                <PredictionsPanel
+                  match={stream.match}
+                  leaderboard={stream.leaderboard}
+                  token={token}
+                  onRequireAuth={() => setAuthOpen(true)}
+                  embedded
+                />
+              ) : companionTab === 'chat' ? (
+                <FanChatPanel
+                  matchId={activeMatchId}
+                  messages={stream.chat}
+                  token={token}
+                  onRequireAuth={() => setAuthOpen(true)}
+                  onMessageSent={(msg) =>
+                    stream.setChat((prev) =>
+                      prev.some((m) => m.id === msg.id) ? prev : [...prev.slice(-49), msg],
+                    )
+                  }
+                  embedded
+                />
+              ) : (
+                <AskMatchPanel
+                  matchId={activeMatchId}
+                  token={token}
+                  onRequireAuth={() => setAuthOpen(true)}
+                  embedded
+                />
+              )}
+            </aside>
+          </div>
+        ) : view === 'scorecard' ? (
+          <ScorecardPanel match={stream.match} balls={stream.balls} onSelectBall={jumpToBall} />
+        ) : view === 'predict' ? (
+          <PredictionsPanel
+            match={stream.match}
+            leaderboard={stream.leaderboard}
+            token={token}
+            onRequireAuth={() => setAuthOpen(true)}
+          />
+        ) : (
+          <div className="studio-grid">
             <FanChatPanel
               matchId={activeMatchId}
               messages={stream.chat}
@@ -415,65 +432,56 @@ export function MatchCentre() {
                 )
               }
             />
-          </div>
-
-          <div style={{ display: pressTab === 'ask' ? 'block' : 'none' }}>
             <AskMatchPanel
               matchId={activeMatchId}
               token={token}
               onRequireAuth={() => setAuthOpen(true)}
             />
           </div>
-        </aside>
-      </main>
+        )}
+      </div>
 
-      {/* Mobile Sticky Bottom Nav */}
-      <nav className="mobile-nav" aria-label="Section navigation">
+      {/* Mobile Floating Pill Dock */}
+      <nav className="mobile-dock" aria-label="Mobile navigation">
         <button
           type="button"
-          className="mobile-nav-btn"
-          aria-current={mobileTab === 'feed' ? 'page' : undefined}
-          onClick={() => setMobileTab('feed')}
+          className="mobile-dock-btn"
+          aria-current={view === 'live' ? 'page' : undefined}
+          onClick={() => setView('live')}
         >
-          <Radio size={18} strokeWidth={1.5} aria-hidden="true" />
+          <Radio size={17} strokeWidth={1.5} aria-hidden="true" />
           <span>Live</span>
         </button>
         <button
           type="button"
-          className="mobile-nav-btn"
-          aria-current={mobileTab === 'score' ? 'page' : undefined}
-          onClick={() => setMobileTab('score')}
+          className="mobile-dock-btn"
+          aria-current={view === 'scorecard' ? 'page' : undefined}
+          onClick={() => setView('scorecard')}
         >
-          <BarChart3 size={18} strokeWidth={1.5} aria-hidden="true" />
+          <BarChart3 size={17} strokeWidth={1.5} aria-hidden="true" />
           <span>Score</span>
         </button>
         <button
           type="button"
-          className="mobile-nav-btn"
-          aria-current={mobileTab === 'predict' ? 'page' : undefined}
-          onClick={() => {
-            setPressTab('predict');
-            setMobileTab('predict');
-          }}
+          className="mobile-dock-btn"
+          aria-current={view === 'predict' ? 'page' : undefined}
+          onClick={() => setView('predict')}
         >
-          <Trophy size={18} strokeWidth={1.5} aria-hidden="true" />
+          <Trophy size={17} strokeWidth={1.5} aria-hidden="true" />
           <span>Predict</span>
         </button>
         <button
           type="button"
-          className="mobile-nav-btn"
-          aria-current={mobileTab === 'social' ? 'page' : undefined}
-          onClick={() => {
-            if (pressTab === 'predict') setPressTab('chat');
-            setMobileTab('social');
-          }}
+          className="mobile-dock-btn"
+          aria-current={view === 'pressbox' ? 'page' : undefined}
+          onClick={() => setView('pressbox')}
         >
-          <MessageSquare size={18} strokeWidth={1.5} aria-hidden="true" />
-          <span>Chat & AI</span>
+          <MessageSquare size={17} strokeWidth={1.5} aria-hidden="true" />
+          <span>Studio</span>
         </button>
       </nav>
 
-      {/* Live Region Toasts */}
+      {/* Toasts */}
       <div className="toast-region" role="status" aria-live="polite">
         {stream.toasts.map((t) => (
           <div key={t.id} className="toast">
@@ -482,19 +490,9 @@ export function MatchCentre() {
         ))}
       </div>
 
-      <AuthSheet
-        open={authOpen}
-        onClose={() => setAuthOpen(false)}
-        onAuthenticated={handleAuthSuccess}
-      />
-
+      <AuthSheet open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={handleAuthSuccess} />
       {user?.role === 'admin' && token ? (
-        <AdminDrawer
-          open={adminOpen}
-          matchId={activeMatchId}
-          token={token}
-          onClose={() => setAdminOpen(false)}
-        />
+        <AdminDrawer open={adminOpen} matchId={activeMatchId} token={token} onClose={() => setAdminOpen(false)} />
       ) : null}
     </div>
   );

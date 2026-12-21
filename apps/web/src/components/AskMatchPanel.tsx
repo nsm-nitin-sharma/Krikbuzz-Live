@@ -10,6 +10,7 @@ interface AskMatchPanelProps {
   matchId: string;
   token: string | null;
   onRequireAuth: () => void;
+  embedded?: boolean;
 }
 
 const SUGGESTIONS = [
@@ -19,7 +20,12 @@ const SUGGESTIONS = [
   'How many boundaries so far?',
 ];
 
-export function AskMatchPanel({ matchId, token, onRequireAuth }: AskMatchPanelProps) {
+export function AskMatchPanel({
+  matchId,
+  token,
+  onRequireAuth,
+  embedded = false,
+}: AskMatchPanelProps) {
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [rawAnswer, setRawAnswer] = useState('');
@@ -57,14 +63,16 @@ export function AskMatchPanel({ matchId, token, onRequireAuth }: AskMatchPanelPr
     }
   }
 
-  return (
-    <section className="ledger-section" aria-label="Ask the match">
-      <div className="ledger-head">
-        <h2 className="ledger-title">Ask the match</h2>
-        <span className="meta-text mono">
-          <span className="keycap">/</span> · Verified stats only
-        </span>
+  const inner = (
+    <>
+      <div className="card-head">
+        <h2 className="card-title">Ask the match</h2>
+        <span className="meta-text mono">6 / 60s</span>
       </div>
+
+      <p className="meta-text" style={{ margin: 0 }}>
+        Grounded strictly in stored ball-by-ball records. Understands English and Hinglish.
+      </p>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {SUGGESTIONS.map((s) => (
@@ -89,11 +97,11 @@ export function AskMatchPanel({ matchId, token, onRequireAuth }: AskMatchPanelPr
         }}
         style={{ display: 'flex', gap: 8 }}
       >
-        <label htmlFor="ask-match-input" className="sr-only">
+        <label htmlFor={embedded ? 'ask-input-embed' : 'ask-match-input'} className="sr-only">
           Ask a question about the match
         </label>
         <input
-          id="ask-match-input"
+          id={embedded ? 'ask-input-embed' : 'ask-match-input'}
           type="text"
           className="input"
           value={question}
@@ -102,7 +110,7 @@ export function AskMatchPanel({ matchId, token, onRequireAuth }: AskMatchPanelPr
             voice.listening
               ? 'Listening...'
               : token
-                ? 'Ask in English or Hinglish about this match'
+                ? 'Ask about score, wickets, top scorer'
                 : 'Sign in to ask match stats'
           }
           onChange={(e) => setQuestion(e.target.value)}
@@ -114,7 +122,6 @@ export function AskMatchPanel({ matchId, token, onRequireAuth }: AskMatchPanelPr
             onClick={voice.toggle}
             aria-label={voice.listening ? 'Stop voice input' : 'Ask with voice'}
             title={voice.listening ? 'Stop listening' : 'Speak your question'}
-            style={{ border: '1px solid var(--color-rule-strong)' }}
           >
             {voice.listening ? (
               <MicOff size={16} strokeWidth={1.5} aria-hidden="true" />
@@ -143,28 +150,23 @@ export function AskMatchPanel({ matchId, token, onRequireAuth }: AskMatchPanelPr
         <div className="skeleton" style={{ width: '78%' }} />
       ) : streamedAnswer ? (
         <div
-          style={{
-            padding: '12px 14px',
-            borderLeft: meta?.refused
-              ? '3px solid var(--color-warning)'
-              : '3px solid var(--color-accent)',
-            backgroundColor: meta?.refused ? 'var(--color-warning-tint)' : 'var(--color-paper-2)',
-            borderTop: '1px solid var(--color-rule)',
-            borderRight: '1px solid var(--color-rule)',
-            borderBottom: '1px solid var(--color-rule)',
-          }}
+          className={meta?.refused ? 'banner banner--warn' : 'summary-band'}
+          style={{ flexDirection: 'column', alignItems: 'flex-start' }}
           aria-live="polite"
         >
-          <p style={{ margin: 0, fontSize: 14, color: 'var(--color-ink)', lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: 14, color: 'var(--color-ink)', lineHeight: 1.55 }}>
             {streamedAnswer}
           </p>
           {meta ? (
-            <p className="meta-text mono" style={{ margin: '6px 0 0 0', fontSize: 11 }}>
-              {meta.refused ? 'Out of scope · Refused safely' : `Grounded · ${meta.source}`}
-            </p>
+            <span className="meta-text mono" style={{ marginTop: 6, fontSize: 11 }}>
+              {meta.refused ? 'Out of scope · Refused safely' : `Verified · ${meta.source}`}
+            </span>
           ) : null}
         </div>
       ) : null}
-    </section>
+    </>
   );
+
+  if (embedded) return <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>{inner}</div>;
+  return <section className="sculpted-card" aria-label="Ask the match studio">{inner}</section>;
 }

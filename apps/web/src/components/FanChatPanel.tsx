@@ -11,6 +11,7 @@ interface FanChatPanelProps {
   token: string | null;
   onRequireAuth: () => void;
   onMessageSent: (msg: ChatMessage) => void;
+  embedded?: boolean;
 }
 
 export function FanChatPanel({
@@ -19,6 +20,7 @@ export function FanChatPanel({
   token,
   onRequireAuth,
   onMessageSent,
+  embedded = false,
 }: FanChatPanelProps) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -42,8 +44,7 @@ export function FanChatPanel({
   function handleScroll() {
     const el = paneRef.current;
     if (!el) return;
-    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    setScrolledUp(distFromBottom > 64);
+    setScrolledUp(el.scrollHeight - el.scrollTop - el.clientHeight > 64);
   }
 
   function jumpToLatest() {
@@ -88,11 +89,11 @@ export function FanChatPanel({
     }
   }
 
-  return (
-    <section className="ledger-section" aria-label="Live fan chat">
-      <div className="ledger-head">
-        <h2 className="ledger-title">Press box chat</h2>
-        <span className="meta-text mono">5 / 10s · Moderated</span>
+  const inner = (
+    <>
+      <div className="card-head">
+        <h2 className="card-title">Fan chat</h2>
+        <span className="meta-text mono">5 / 10s</span>
       </div>
 
       <div style={{ position: 'relative' }}>
@@ -104,12 +105,12 @@ export function FanChatPanel({
           aria-label="Chat messages"
         >
           {messages.length === 0 ? (
-            <p className="meta-text" style={{ margin: '8px 0' }}>
-              No messages yet. Share a reaction from the stands.
+            <p className="meta-text" style={{ margin: '12px 0' }}>
+              Quiet in the stands. Post the first reaction.
             </p>
           ) : (
             messages.map((msg) => (
-              <div key={msg.id} className="chat-line">
+              <div key={msg.id} className="chat-bubble">
                 <div className="chat-head">
                   <span className="chat-author">{msg.userName}</span>
                   <span className="meta-text mono" style={{ fontSize: 11 }}>
@@ -119,9 +120,7 @@ export function FanChatPanel({
                     })}
                   </span>
                 </div>
-                <div style={{ color: 'var(--color-ink)', wordBreak: 'break-word', marginTop: 2 }}>
-                  {msg.text}
-                </div>
+                <div style={{ color: 'var(--color-ink)', wordBreak: 'break-word' }}>{msg.text}</div>
               </div>
             ))
           )}
@@ -147,16 +146,16 @@ export function FanChatPanel({
       ) : null}
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', gap: 8 }}>
-        <label htmlFor="fan-chat-input" className="sr-only">
+        <label htmlFor={embedded ? 'chat-input-embed' : 'chat-input-studio'} className="sr-only">
           Message
         </label>
         <input
-          id="fan-chat-input"
+          id={embedded ? 'chat-input-embed' : 'chat-input-studio'}
           type="text"
           className="input"
           value={text}
           maxLength={300}
-          placeholder={token ? 'Write a match reaction' : 'Sign in to join fan chat'}
+          placeholder={token ? 'Say something about the match' : 'Sign in to join fan chat'}
           onChange={(e) => setText(e.target.value)}
         />
         <button
@@ -172,6 +171,9 @@ export function FanChatPanel({
           )}
         </button>
       </form>
-    </section>
+    </>
   );
+
+  if (embedded) return <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>{inner}</div>;
+  return <section className="sculpted-card" aria-label="Live fan chat">{inner}</section>;
 }
