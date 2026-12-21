@@ -1,0 +1,100 @@
+# Krikbuzz Live — Project Progress Tracker
+
+**Current Phase:** Phase 0 — Context, Governance, Architecture & Design System (Complete; awaiting discussion before coding)  
+**Active Branch:** `AI` (never commit directly to `main`)  
+**Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
+
+---
+
+## Legend
+- `[x]` Completed & Verified
+- `[~]` In Progress
+- `[ ]` Not Started
+
+---
+
+## Phase 0 — Governance, Design Language & Architecture
+- [x] Initialize GitHub remote (`origin` -> `nsm-nitin-sharma/Krikbuzz-Live`) with `main` and `AI` branches
+- [x] Read global UI/UX skills (`hallmark`, `unslop`, `apple-design`) & MCP guides (`21st`, `astryx`)
+- [x] Create `RULES.md` and `.agents/rules/krikbuzz.md` (engineering, security, zero-cost, anti-slop rules)
+- [x] Create `DESIGN.md` (locked Broadcast Telemetry & Floodlit Pavilion design system)
+- [x] Create `docs/ARCHITECTURE.md` (system design, zero-rupee infra, performance & security foresight matrix)
+- [x] Create `README.md` (full hackathon & enterprise overview for GitHub)
+- [x] Scaffold clean folder architecture (`apps/api`, `apps/web`, `packages/shared`, `tests/contract`)
+
+---
+
+## Phase 1 — Shared Contracts, Database Schema & Auth (M1)
+- [ ] Initialize monorepo workspace (`package.json`, `tsconfig.base.json`, `packages/shared`)
+- [ ] Define Zod validation schemas & TypeScript contracts in `packages/shared`
+- [ ] Design & migrate PostgreSQL schema (`users`, `matches`, `balls`, `predictions`, `chat_messages`, `innings_summaries`, `push_subscriptions`) with strict indexes & unique constraints
+- [ ] Implement `GET /api/health` -> `{ "status": "ok" }`
+- [ ] Implement `POST /api/auth/signup` and `POST /api/auth/login` with Argon2id/bcrypt, JWT Bearer auth, and server-enforced `fan` / `admin` RBAC
+- [ ] Implement security middleware (Helmet headers, strict CORS, auth rate-limiting)
+- [ ] Unit tests for auth, RBAC enforcement, and cricket scoring state machine
+
+---
+
+## Phase 2 — Live Feed, Ball Simulator & Sub-500ms WebSocket Hub (M2, M3, G1)
+- [ ] Build atomic ball ingestion pipeline (monotonic `seq` per match, legal-ball overs, runs, wickets, run rate, batter/bowler stats)
+- [ ] Build always-live `demo` match simulator (>= 1 ball every 3s, looping seamlessly across innings/matches)
+- [ ] Build admin-only `POST /api/matches/:id/simulate` endpoint (start/stop/step/trigger custom deliveries)
+- [ ] Build `GET /api/matches` and `GET /api/matches/:id/balls?since=<seq>`
+- [ ] Build native `ws` hub at `WS /ws?matchId=<id>&since=<seq>` with:
+  - [ ] Atomic replay-before-live buffer (zero missed or duplicate balls on reconnect)
+  - [ ] Backpressure guard (`bufferedAmount` protection so slow clients never block fan-out)
+  - [ ] Heartbeat ping/pong dead-socket cleanup & connection limits
+- [ ] **G1:** Add Redis Pub/Sub adapter (`ioredis`) enabling horizontal scaling across 2+ WS hub instances (with graceful single-node fallback)
+
+---
+
+## Phase 3 — Predictions, Leaderboard, Fan Chat & AI Services (M4, M5, M6, G2)
+- [ ] **M4 Predictions & Leaderboard:**
+  - [ ] `POST /api/matches/:id/predictions` (`0-5`, `6-10`, `11+`), server-side over-locking when over starts, DB unique constraint preventing double predictions
+  - [ ] Automated over-end scoring (`10` exact bucket, `3` adjacent bucket) & live `GET /api/matches/:id/leaderboard` + WS leaderboard delta push
+- [ ] **M5 Fan Chat:**
+  - [ ] `POST /api/matches/:id/chat` with strict sliding-window rate limit (`5 messages / 10 seconds`)
+  - [ ] Multi-layer AI moderation (instant deterministic filter + fast free-tier LLM classifier) blocking abuse with `HTTP 422`
+  - [ ] Real-time chat fan-out over WS
+- [ ] **M6 & G2 AI Engine (Free-Tier Resilient Router: Groq -> Gemini -> Deterministic Fallback):**
+  - [ ] **M6a:** Non-blocking 1-line ball commentary generated strictly from ball data (never delays ball WS fan-out)
+  - [ ] **M6b:** `POST /api/matches/:id/ask` — deterministic match-stats engine + grounded LLM phrasing + strict refusal guardrails for unanswerable questions
+  - [ ] **G2:** AI innings summary with 3 highlights generated automatically on innings end
+
+---
+
+## Phase 4 — Mobile-First Enterprise Web Client & PWA (M7, Bonus)
+- [ ] Scaffold Next.js App Router + Tailwind + custom CSS tokens (`DESIGN.md`)
+- [ ] Build sticky translucent Live Scoreboard & animated **Live Over Ribbon** (critically damped springs, `tabular-nums`)
+- [ ] Build Ball-by-Ball Commentary Feed with auto-reconnect replay sync badge & offline detection
+- [ ] Build Over Prediction Lock Card & Live Leaderboard view
+- [ ] Build Real-Time Fan Chat with rate-limit countdown & `422` inline feedback
+- [ ] Build "Ask the Match" grounded AI panel + **Bonus: Voice "Ask the match"** (Web Speech API)
+- [ ] Build Admin Match Control drawer (`simulate`) gated by server role
+- [ ] **Bonus:** PWA offline scorecard caching (Service Worker + Manifest + IndexedDB/Cache)
+- [ ] **Bonus:** Free Web Push Notifications for wickets (self-generated VAPID keys)
+- [ ] Accessibility & UI polish sweep (keyboard nav, `:focus-visible`, screen-reader `aria-live`, 4-state completeness, 44px touch targets)
+
+---
+
+## Phase 5 — Verification, Contract Suite, Load Test & Docs (Evaluation Checklist)
+- [ ] Automated Contract Test Suite verifying every endpoint & WS message format
+- [ ] **Realtime Load Test:** 50+ concurrent WS clients receiving every ball `<1s` (target `<500ms`) + forced disconnect/reconnect replay verification
+- [ ] Multi-instance Redis Pub/Sub verification test (2 API instances)
+- [ ] Security audit (RBAC bypass attempts, SQLi/XSS, prompt injection, rate-limit stress test)
+- [ ] Free-tier deployment guide + Docker Compose one-command startup
+
+---
+
+## Evaluation Checklist Coverage Map
+| Area | Points | Status | Target Phase |
+| --- | :---: | :---: | --- |
+| Auth & roles (server RBAC) | 10 | `[ ]` | Phase 1 |
+| Live feed & data model (seq, replay, scorecard) | 12 | `[ ]` | Phase 2 |
+| Realtime (50 clients <1s, reconnect replay) | 20 | `[ ]` | Phase 2 & 5 |
+| Predictions & leaderboard (lock, score, no double) | 15 | `[ ]` | Phase 3 |
+| Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[ ]` | Phase 3 |
+| AI features (grounded commentary, Q&A, guardrails) | 18 | `[ ]` | Phase 3 |
+| Engineering (contract/unit tests, docs, commits, UX) | 15 | `[~]` | Phase 0–5 |
+| Bonus (Wicket Push, Offline PWA, Voice Ask) | +30 | `[ ]` | Phase 4 |
+| **Total** | **130** | | |
