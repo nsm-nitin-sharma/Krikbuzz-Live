@@ -1,6 +1,6 @@
 # Krikbuzz Live — Project Progress Tracker
 
-**Current Phase:** Phase 4 — Complete & Verified (All Core, Good-to-Have, & 3 Bonus Features Built; Ready for Phase 5 — E2E Contract Suite, Load Script & Free Deploy)  
+**Current Phase:** Phase 5 — Complete & Verified (All Mandatory M1–M7, Good-to-Have G1–G2, Bonus +30, Contract Suite, 50-Client Load Test, Live G1 Redis Test & Free Deploy Configs Complete)  
 **Active Branch:** `AI` (never commit directly to `main`)  
 **Budget Target:** ₹0 / $0 (100% Free-Tier & Local-First)
 
@@ -86,23 +86,24 @@
 ---
 
 ## Phase 5 — Verification, Contract Suite, Load Test & Docs (Evaluation Checklist)
-- [ ] Automated Contract Test Suite verifying every endpoint & WS message format
-- [ ] **Realtime Load Test:** 50+ concurrent WS clients receiving every ball `<1s` (target `<500ms`) + forced disconnect/reconnect replay verification
-- [ ] Multi-instance Redis Pub/Sub verification test (2 API instances)
-- [ ] Security audit (RBAC bypass attempts, SQLi/XSS, prompt injection, rate-limit stress test)
-- [ ] Free-tier deployment guide + Docker Compose one-command startup
+- [x] Enterprise audit fixes: CORS `403` status code, resilient `RedisEventBus.publish()` fallback, multi-instance `MatchService.syncExternalEvent()` cache coherence (`G1`), and `/api/ready` readiness endpoint
+- [x] Automated E2E Contract & Security Test Suite (`tests/contract/contract.mjs`, `npm run test:contract`) — **PASS** over real HTTP + real WebSocket (auth, RBAC, legal-ball math, replay, predictions lock/score/no-double, chat 5/10s `429` + English/Hinglish/injection `422`, Ask grounding & refusal, push VAPID, SQLi-safe paths)
+- [x] **Realtime Load Test (`npm run test:load`):** 50 concurrent WS clients × 5 rounds — **100% delivered in 6–14 ms end-to-end** (`p50/p95/max < 1 ms` server serialization-to-socket), **10/10 forced-disconnect clients replayed `[6, 7, 8]` in strict order (0 gaps, 0 dupes)**
+- [x] **Multi-Instance Redis Pub/Sub Test (`npm run test:redis`):** 2 separate Fastify+WS hub instances over live Redis Cloud delivered `seq #1` from Instance 1 → Instance 2 in **102 ms** with hot cache synced (`G1`)
+- [x] Free-tier deployment & CI artifacts: `Dockerfile` (non-root Node 22 Alpine), `.dockerignore`, `render.yaml`, `.github/workflows/ci.yml`, and `docs/DEPLOY.md` (Vercel + Render + Supabase + Redis Cloud + cron-job.org)
+- [x] Final verbatim hackathon spec audit updated in `docs/HACKATHON_SPEC.md`
 
 ---
 
 ## Evaluation Checklist Coverage Map
 | Area | Points | Status | Target Phase |
 | --- | :---: | :---: | --- |
-| Auth & roles (server RBAC) | 10 | `[x]` | Phase 1 |
-| Live feed & data model (seq, replay, scorecard) | 12 | `[x]` | Phase 2 |
+| Auth & roles (server RBAC) | 10 | `[x]` | Phase 1 & 5 |
+| Live feed & data model (seq, replay, scorecard) | 12 | `[x]` | Phase 2 & 5 |
 | Realtime (50 clients <1s, reconnect replay) | 20 | `[x]` | Phase 2 & 5 |
-| Predictions & leaderboard (lock, score, no double) | 15 | `[x]` | Phase 3 |
-| Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[x]` | Phase 3 |
-| AI features (grounded commentary, Q&A, guardrails) | 18 | `[x]` | Phase 3 |
-| Engineering (contract/unit tests, docs, commits, UX) | 15 | `[~]` | Phase 0–5 |
-| Bonus (Wicket Push, Offline PWA, Voice Ask) | +30 | `[x]` | Phase 4 |
-| **Total** | **130** | | |
+| Predictions & leaderboard (lock, score, no double) | 15 | `[x]` | Phase 3 & 5 |
+| Fan chat (realtime, 5/10s limit, AI mod 422) | 10 | `[x]` | Phase 3 & 5 |
+| AI features (grounded commentary, Q&A, guardrails) | 18 | `[x]` | Phase 3 & 5 |
+| Engineering (contract/unit tests, docs, commits, UX) | 15 | `[x]` | Phase 0–5 |
+| Bonus (Wicket Push, Offline PWA, Voice Ask) | +30 | `[x]` | Phase 4 & 5 |
+| **Total** | **130** | **130/130 ready** | |

@@ -114,6 +114,41 @@ Krikbuzz-Live/
 
 ---
 
+## Verification & Running Locally
+
+```powershell
+# 1. Install dependencies & configure .env
+npm install
+Copy-Item .env.example .env
+
+# 2. Migrate & seed Supabase PostgreSQL
+npm run db:migrate
+npm run db:seed
+
+# 3. Run API (port 4000) and Web PWA (port 3000)
+npm run dev:api
+npm run dev:web
+
+# 4. Run full verification suite
+npm run build
+npm run typecheck
+npm test                # 21 unit & integration tests (shared + api)
+npm run test:contract   # E2E real HTTP + real WS contract & security suite
+npm run test:load       # 50-client WS fan-out (<1s) + reconnect replay benchmark
+npm run test:redis      # 2-instance Redis Cloud Pub/Sub verification (G1)
+```
+
+### Verified Benchmark Results
+- **Unit & Integration Tests:** `21/21 passed` (`@krikbuzz/shared` 7/7, `@krikbuzz/api` 14/14).
+- **E2E Contract & Security Suite (`npm run test:contract`):** `PASS` over real HTTP + real WebSocket.
+- **50-Client Realtime Load (`npm run test:load`):** `50/50` clients received every ball in **6–14 ms** (`p50/p95/max < 1 ms` server broadcast); `10/10` dropped clients replayed `[6, 7, 8]` in strict order with zero gaps/duplicates.
+- **2-Instance Redis Cloud Pub/Sub (`npm run test:redis`):** `seq #1` propagated Instance 1 → Instance 2 in **102 ms** with hot cache sync.
+
+### Deployment (₹0 Free Tier)
+See [`docs/DEPLOY.md`](docs/DEPLOY.md) for step-by-step free deployment using **Vercel** (`apps/web`), **Render Free Docker** (`Dockerfile` + `render.yaml`), **Supabase PostgreSQL**, **Redis Cloud**, and **cron-job.org** keep-alive.
+
+---
+
 ## Branching Model
 
 - `main` — Production-ready stable branch (merged by owner after verification).

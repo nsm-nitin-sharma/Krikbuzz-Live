@@ -105,6 +105,11 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
     },
   });
 
+  // Keep hot match cache synchronized across multi-instance Pub/Sub hubs (G1)
+  eventBus.subscribe((event) => {
+    matchService.syncExternalEvent(event);
+  });
+
   const wsHub = new WsHub({
     eventBus,
     getBallsSince: (matchId, sinceSeq) => matchService.getBallsSince(matchId, sinceSeq),
@@ -126,7 +131,15 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
   await fastify.register(openApiPlugin);
   await fastify.register(authPlugin, { config, authService });
 
-  await fastify.register(healthRoutes);
+  await fastify.register(healthRoutes, {
+    getReadiness: () => ({
+      status: 'ready',
+      pubsub: eventBus.mode,
+      aiEnabled: aiRouter.hasAnyProvider(),
+      wsConnections: wsHub.getConnectionCount(),
+      uptimeSeconds: Math.floor(process.uptime()),
+    }),
+  });
   await fastify.register(authRoutes, { authService });
   await fastify.register(matchRoutes, { matchService, ballSimulator });
   await fastify.register(predictionRoutes, { predictionService, matchService });

@@ -1,6 +1,22 @@
 import type { FastifyInstance } from 'fastify';
 
-export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
+export interface ReadinessSnapshot {
+  status: 'ready';
+  pubsub: 'redis' | 'memory';
+  aiEnabled: boolean;
+  wsConnections: number;
+  uptimeSeconds: number;
+}
+
+export interface HealthRoutesOptions {
+  getReadiness?: () => ReadinessSnapshot;
+}
+
+export async function healthRoutes(
+  fastify: FastifyInstance,
+  opts: HealthRoutesOptions = {},
+): Promise<void> {
+  // Exact hackathon contract — never add extra fields here.
   fastify.get(
     '/api/health',
     {
@@ -19,5 +35,24 @@ export async function healthRoutes(fastify: FastifyInstance): Promise<void> {
       },
     },
     async () => ({ status: 'ok' }),
+  );
+
+  // Operational readiness endpoint (exposes zero secrets or internal URLs).
+  fastify.get(
+    '/api/ready',
+    {
+      schema: {
+        tags: ['Health'],
+        summary: 'Service readiness and runtime telemetry (no secrets)',
+      },
+    },
+    async () =>
+      opts.getReadiness?.() ?? {
+        status: 'ready',
+        pubsub: 'memory',
+        aiEnabled: false,
+        wsConnections: 0,
+        uptimeSeconds: Math.floor(process.uptime()),
+      },
   );
 }

@@ -7,7 +7,7 @@ import {
   type WicketType,
 } from '@krikbuzz/shared';
 import type { MatchRecord, MatchRepository } from '../repositories/matchRepository.js';
-import type { EventBus } from '../ws/pubsub.js';
+import type { EventBus, HubEvent } from '../ws/pubsub.js';
 import { buildInstantCommentary } from './commentaryTemplates.js';
 import { getSquad } from './squads.js';
 
@@ -625,5 +625,67 @@ export class MatchService {
       commentary,
       source,
     });
+  }
+
+  /**
+   * Keeps hot in-memory cache coherent across multiple hub instances (G1 Redis Pub/Sub).
+   * Idempotent: ignores any ball whose seq is already applied locally.
+   */
+  syncExternalEvent(event: HubEvent): void {
+    const cached = this.hotCache.get(event.matchId);
+    if (!cached) return;
+
+    if (event.type === 'ball') {
+      if (event.seq <= cached.record.currentSeq) return;
+      if (event.match.matchCycle > cached.record.matchCycle) {
+        cached.cycleBalls = [];
+        cached.innings1Runs = 0;
+      }
+      cached.record = {
+        ...cached.record,
+        status: event.match.status,
+        matchCycle: event.match.matchCycle,
+        currentSeq: event.seq,
+        currentInnings: event.match.currentInnings,
+        target: event.match.target,
+        resultText: event.match.resultText,
+        updatedAt: event.match.updatedAt,
+      };
+      if (!cached.cycleBalls.some((b) => b.seq === event.seq)) {
+        cached.cycleBalls.push(event.ball);
+      }
+      if (event.ball.innings === 1) {
+        cached.innings1Runs = cached.cycleBalls
+          .filter((b) => b.innings === 1)
+          .reduce((sum, b) => sum + b.totalRuns, 0);
+      }
+      return;
+    }
+
+    if (event.type === 'commentary') {
+      const ball = cached.cycleBalls.find((b) => b.seq === event.seq);
+      if (ball) {
+        ball.commentary = event.commentary;
+        ball.commentarySource = event.source;
+      }
+      return;
+    }
+
+    if (event.type === 'match_state') {
+      if (event.match.matchCycle > cached.record.matchCycle) {
+        cached.cycleBalls = [];
+        cached.innings1Runs = 0;
+      }
+      cached.record = {
+        ...cached.record,
+        status: event.match.status,
+        matchCycle: event.match.matchCycle,
+        currentSeq: Math.max(cached.record.currentSeq, event.match.currentSeq),
+        currentInnings: event.match.currentInnings,
+        target: event.match.target,
+        resultText: event.match.resultText,
+        updatedAt: event.match.updatedAt,
+      };
+    }
   }
 }

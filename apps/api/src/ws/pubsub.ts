@@ -93,7 +93,10 @@ export class RedisEventBus implements EventBus {
   private readonly handlers = new Set<HubEventHandler>();
   private ready = false;
 
+  private readonly onWarn?: (msg: string) => void;
+
   constructor(redisUrl: string, onWarn?: (msg: string) => void) {
+    this.onWarn = onWarn;
     const opts = {
       lazyConnect: true,
       maxRetriesPerRequest: 2,
@@ -138,7 +141,14 @@ export class RedisEventBus implements EventBus {
       }
       return;
     }
-    await this.pub.publish(CHANNEL, JSON.stringify(event));
+    try {
+      await this.pub.publish(CHANNEL, JSON.stringify(event));
+    } catch (err) {
+      this.onWarn?.(`Redis publish failed (${(err as Error).message}); delivering locally.`);
+      for (const handler of this.handlers) {
+        handler(event);
+      }
+    }
   }
 
   subscribe(handler: HubEventHandler): void {

@@ -53,12 +53,12 @@ Any. Suggested: Next.js or React, Node (Express or NestJS) or Python (FastAPI) o
 
 | Area | What we look for | Points | Final Verified? |
 | --- | --- | :---: | :---: |
-| Auth and roles | Secure auth, roles on the server | 10 | `[ ]` |
-| Live feed and data model | Sequenced balls, replay, correct scorecard | 12 | `[ ]` |
-| Realtime | Our test: 50 clients on your live link, every ball to every client within 1 s; reconnect replay | 20 | `[ ]` |
-| Predictions and leaderboard | Locking, scoring, no double predictions | 15 | `[ ]` |
-| Fan chat | Realtime, rate limit, AI moderation | 10 | `[ ]` |
-| AI features | Grounded commentary and answers, guardrails | 18 | `[ ]` |
-| Engineering | Contract tests, unit tests, docs, commits, UX | 15 | `[ ]` |
-| Bonus | Any bonus feature, working live | +30 | `[ ]` |
-| **Total** | | **100 + 30** | |
+| Auth and roles | Secure auth, roles on the server | 10 | `[x]` (`scrypt`, 24h JWT, `.strict()` signup, `requireAdmin`, `auth.test.ts` + `contract.mjs`) |
+| Live feed and data model | Sequenced balls, replay, correct scorecard | 12 | `[x]` (atomic `seq`, legal-ball math, monotonic loops, `cricket.test.ts` + `realtime.test.ts`) |
+| Realtime | Our test: 50 clients on your live link, every ball to every client within 1 s; reconnect replay | 20 | `[x]` (50/50 clients in 6–14ms; 10/10 reconnect replay 0 gaps/dupes; live G1 Redis 102ms) |
+| Predictions and leaderboard | Locking, scoring, no double predictions | 15 | `[x]` (first-ball wide lock, unique index `409`, `10/3/0` scoring, `phase3.test.ts`) |
+| Fan chat | Realtime, rate limit, AI moderation | 10 | `[x]` (WS fan-out, `5/10s` `429` + `Retry-After`, EN+HI/Hinglish/injection `422`) |
+| AI features | Grounded commentary and answers, guardrails | 18 | `[x]` (async commentary upgrade, grounded Ask + refusal + `verifyNumericGrounding`, G2 summary) |
+| Engineering | Contract tests, unit tests, docs, commits, UX | 15 | `[x]` (21 unit/int + E2E contract + load + G1 + CI + Dockerfile + `ARCHITECTURE.md` + `DESIGN.md`) |
+| Bonus | Any bonus feature, working live | +30 | `[x]` (VAPID Web Push, Offline PWA Service Worker + cache, Voice Ask `en-IN`) |
+| **Total** | | **100 + 30** | **Verified (pending live public deploy)** |

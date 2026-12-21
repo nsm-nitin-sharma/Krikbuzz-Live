@@ -34,7 +34,9 @@ export const securityPlugin = fp<SecurityPluginOptions>(async (fastify, opts) =>
       if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
         return cb(null, true);
       }
-      return cb(new Error('Origin not allowed by CORS'), false);
+      const err = new Error('Origin not allowed by CORS') as Error & { statusCode?: number };
+      err.statusCode = 403;
+      return cb(err, false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
