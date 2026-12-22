@@ -9,6 +9,7 @@ import {
 import type { MatchRecord, MatchRepository } from '../repositories/matchRepository.js';
 import type { EventBus, HubEvent } from '../ws/pubsub.js';
 import { buildInstantCommentary } from './commentaryTemplates.js';
+import type { OverPlanner, PlannedBallRaw, ProjectionSeed } from './overPlanner.js';
 import { getSquad } from './squads.js';
 
 export interface CustomBallInput {
@@ -59,7 +60,7 @@ interface HotMatchState {
 
 const WICKET_TYPES: readonly WicketType[] = ['caught', 'bowled', 'lbw', 'run_out', 'stumped'];
 
-function rollRandomBall(): Required<CustomBallInput> {
+export function rollRandomBall(): Required<CustomBallInput> {
   const r = Math.random();
   if (r < 0.03) {
     return { runsBatter: 0, extraType: 'wide', runsExtras: 1, isWicket: false, wicketType: 'none' };
@@ -98,6 +99,7 @@ export class MatchService {
   private readonly hotCache = new Map<string, HotMatchState>();
   private readonly locks = new Map<string, Promise<unknown>>();
   private hooks: MatchLifecycleHooks = {};
+  private planner: OverPlanner | null = null;
 
   constructor(
     private readonly repo: MatchRepository,
@@ -106,6 +108,32 @@ export class MatchService {
 
   setHooks(hooks: MatchLifecycleHooks): void {
     this.hooks = hooks;
+  }
+
+  setPlanner(planner: OverPlanner): void {
+    this.planner = planner;
+  }
+
+  private makeProjectionSeed(matchId: string, state: HotMatchState): ProjectionSeed {
+    const innings = state.record.currentInnings;
+    const { battingSquad, bowlingSquad } = this.getTeamsForInnings(state.record, innings);
+    const prior = state.cycleBalls.filter((b) => b.innings === innings);
+    return {
+      matchId,
+      matchCycle: state.record.matchCycle,
+      innings,
+      oversPerInnings: state.record.oversPerInnings,
+      target: state.record.target,
+      battingBatters: battingSquad.batters,
+      bowlingBowlers: bowlingSquad.bowlers,
+      priorLegalBalls: prior.filter((b) => b.isLegal).length,
+      priorRuns: prior.reduce((s, b) => s + b.totalRuns, 0),
+      priorWickets: prior.filter((b) => b.isWicket).length,
+      striker: state.striker,
+      nonStriker: state.nonStriker,
+      nextBatterIdx: state.nextBatterIdx,
+      bowlerIdx: state.bowlerIdx,
+    };
   }
 
   private withMatchLock<T>(matchId: string, fn: () => Promise<T>): Promise<T> {
@@ -328,9 +356,11 @@ export class MatchService {
       state.nonStriker = fresh.nonStriker;
       state.nextBatterIdx = fresh.nextBatterIdx;
       state.bowlerIdx = fresh.bowlerIdx;
+      this.planner?.invalidate(matchId);
 
       const summary = this.toSummary(state);
       await this.eventBus.publish({ type: 'match_state', matchId, match: summary });
+      this.planner?.ensureBuffered(this.makeProjectionSeed(matchId, state));
       return summary;
     });
   }
@@ -362,12 +392,14 @@ export class MatchService {
       state.nonStriker = fresh.nonStriker;
       state.nextBatterIdx = fresh.nextBatterIdx;
       state.bowlerIdx = fresh.bowlerIdx;
+      this.planner?.invalidate(matchId);
 
       // Best-effort pruning of old cycles (never blocks live broadcast)
       void this.repo.pruneOldCycles(matchId, 3).catch(() => undefined);
 
       const summary = this.toSummary(state);
       await this.eventBus.publish({ type: 'match_state', matchId, match: summary });
+      this.planner?.ensureBuffered(this.makeProjectionSeed(matchId, state));
       return summary;
     });
   }
@@ -393,17 +425,58 @@ export class MatchService {
         return null;
       }
 
+      const innings = state.record.currentInnings;
+      const { battingTeam, bowlingTeam, battingSquad, bowlingSquad } = this.getTeamsForInnings(
+        state.record,
+        innings,
+      );
+
+      const priorInningsBalls = state.cycleBalls.filter((b) => b.innings === innings);
+      const priorLegalBalls = priorInningsBalls.filter((b) => b.isLegal).length;
+      const priorRuns = priorInningsBalls.reduce((sum, b) => sum + b.totalRuns, 0);
+      const priorWickets = priorInningsBalls.filter((b) => b.isWicket).length;
+
+      const expectedOver = Math.floor(priorLegalBalls / 6) + 1;
+      const expectedLegalSoFar = priorLegalBalls % 6;
+      const expectedBowler = bowlingSquad.bowlers[state.bowlerIdx % bowlingSquad.bowlers.length] ?? 'Bowler';
+      const striker = state.striker;
+      const nonStriker = state.nonStriker;
+
       // Never merge random wicket/extra rolls under an explicit admin/test customBall!
-      const raw = customBall
-        ? {
-            runsBatter: 0,
-            extraType: 'none' as ExtraType,
-            runsExtras: 0,
-            isWicket: false,
-            wicketType: 'none' as WicketType,
-            ...customBall,
-          }
-        : rollRandomBall();
+      let plannedHit: ReturnType<OverPlanner['popIfMatches']> = null;
+      let raw: PlannedBallRaw;
+      if (customBall) {
+        this.planner?.invalidate(matchId);
+        raw = {
+          runsBatter: 0,
+          extraType: 'none' as ExtraType,
+          runsExtras: 0,
+          isWicket: false,
+          wicketType: 'none' as WicketType,
+          ...customBall,
+        };
+      } else {
+        // Check hard-private RAM queue first (~0.005ms); fall back cleanly to live roll if empty
+        plannedHit =
+          this.planner?.popIfMatches(matchId, {
+            matchCycle: state.record.matchCycle,
+            innings,
+            over: expectedOver,
+            ballInOver: expectedLegalSoFar + 1,
+            striker,
+            bowler: expectedBowler,
+          }) ??
+          this.planner?.popIfMatches(matchId, {
+            matchCycle: state.record.matchCycle,
+            innings,
+            over: expectedOver,
+            ballInOver: expectedLegalSoFar,
+            striker,
+            bowler: expectedBowler,
+          }) ??
+          null;
+        raw = plannedHit ? plannedHit.raw : rollRandomBall();
+      }
       const extraType: ExtraType = raw.extraType ?? 'none';
       const isLegal = extraType !== 'wide' && extraType !== 'no_ball';
 
@@ -432,41 +505,30 @@ export class MatchService {
       }
 
       const totalRuns = runsBatter + runsExtras;
-      const innings = state.record.currentInnings;
-      const { battingTeam, bowlingTeam, battingSquad, bowlingSquad } = this.getTeamsForInnings(
-        state.record,
-        innings,
-      );
-
-      const priorInningsBalls = state.cycleBalls.filter((b) => b.innings === innings);
-      const priorLegalBalls = priorInningsBalls.filter((b) => b.isLegal).length;
-      const priorRuns = priorInningsBalls.reduce((sum, b) => sum + b.totalRuns, 0);
-      const priorWickets = priorInningsBalls.filter((b) => b.isWicket).length;
-
-      const over = Math.floor(priorLegalBalls / 6) + 1;
-      const legalSoFarInOver = priorLegalBalls % 6;
-      const ballInOver = isLegal ? legalSoFarInOver + 1 : legalSoFarInOver;
-
-      const bowler = bowlingSquad.bowlers[state.bowlerIdx % bowlingSquad.bowlers.length] ?? 'Bowler';
-      const striker = state.striker;
-      const nonStriker = state.nonStriker;
+      const over = expectedOver;
+      const ballInOver = isLegal ? expectedLegalSoFar + 1 : expectedLegalSoFar;
+      const bowler = expectedBowler;
 
       const newTeamRuns = priorRuns + totalRuns;
       const newTeamWickets = Math.min(10, priorWickets + (isWicket ? 1 : 0));
 
-      const commentary = buildInstantCommentary({
-        over,
-        ballInOver,
-        bowler,
-        striker,
-        runsBatter,
-        runsExtras,
-        extraType,
-        isWicket,
-        wicketType,
-        teamRuns: newTeamRuns,
-        teamWickets: newTeamWickets,
-      });
+      const commentary =
+        plannedHit && plannedHit.commentary
+          ? plannedHit.commentary
+          : buildInstantCommentary({
+              over,
+              ballInOver,
+              bowler,
+              striker,
+              runsBatter,
+              runsExtras,
+              extraType,
+              isWicket,
+              wicketType,
+              teamRuns: newTeamRuns,
+              teamWickets: newTeamWickets,
+            });
+      const commentarySource = plannedHit ? plannedHit.commentarySource : 'deterministic';
 
       const persistedBall = await this.repo.appendBallAtomic(matchId, {
         matchCycle: state.record.matchCycle,
@@ -484,7 +546,7 @@ export class MatchService {
         nonStriker,
         bowler,
         commentary,
-        commentarySource: 'deterministic',
+        commentarySource,
       });
 
       state.record.currentSeq = persistedBall.seq;
@@ -571,6 +633,11 @@ export class MatchService {
 
       // Non-blocking background lifecycle hooks (AI commentary, prediction scoring, G2 summary, Push)
       queueMicrotask(() => {
+        if (inningsEnded) {
+          this.planner?.invalidate(matchId);
+        } else {
+          this.planner?.ensureBuffered(this.makeProjectionSeed(matchId, state));
+        }
         this.hooks.onBallPersisted?.(persistedBall, scorecard, summary);
         if (isWicket && this.hooks.onWicket) {
           void Promise.resolve(this.hooks.onWicket({ matchId, ball: persistedBall, scorecard })).catch(

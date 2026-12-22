@@ -1,6 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Barlow_Condensed, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
+
+const barlowCondensed = Barlow_Condensed({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-barlow-condensed',
+  display: 'swap',
+});
 
 const plusJakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -24,7 +31,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: '#f4f4f1',
+  themeColor: '#091812',
   width: 'device-width',
   initialScale: 1,
 };
@@ -33,9 +40,9 @@ const themeScript = `
 (function() {
   try {
     var mode = localStorage.getItem('krikbuzz-theme');
-    document.documentElement.setAttribute('data-mode', mode === 'dark' ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-mode', mode === 'light' ? 'light' : 'dark');
   } catch (e) {
-    document.documentElement.setAttribute('data-mode', 'light');
+    document.documentElement.setAttribute('data-mode', 'dark');
   }
 })();
 `;
@@ -44,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${barlowCondensed.variable} ${plusJakarta.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <head>

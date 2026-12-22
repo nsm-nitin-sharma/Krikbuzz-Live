@@ -1,7 +1,8 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { AppConfig } from './config/env.js';
 import { AuthService } from './services/authService.js';
-import { MatchService } from './services/matchService.js';
+import { MatchService, rollRandomBall } from './services/matchService.js';
+import { OverPlanner } from './services/overPlanner.js';
 import { BallSimulator } from './services/ballSimulator.js';
 import { AiRouter } from './services/aiRouter.js';
 import { ModerationService } from './services/moderationService.js';
@@ -81,6 +82,9 @@ export async function buildAppBundle(config: AppConfig, deps: BuildAppDeps): Pro
 
   const aiRouter = new AiRouter(config);
   const matchService = new MatchService(matchRepository, eventBus);
+  if (config.NODE_ENV !== 'test') {
+    matchService.setPlanner(new OverPlanner(aiRouter, rollRandomBall));
+  }
   const ballSimulator = new BallSimulator(matchService);
   const predictionService = new PredictionService(predictionRepository, matchService, eventBus);
   const moderationService = new ModerationService(aiRouter);

@@ -1,22 +1,80 @@
 'use client';
 
 import { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import type { BallEvent, MatchSummary } from '@krikbuzz/shared';
 import { MomentumWorm } from './MomentumWorm';
+import type { SelectedPlayer } from './PlayerDrawer';
 
 interface ScorecardPanelProps {
   match: MatchSummary | null;
   balls: BallEvent[];
   onSelectBall?: (seq: number) => void;
+  onSelectPlayer?: (player: SelectedPlayer) => void;
 }
 
-export function ScorecardPanel({ match, balls, onSelectBall }: ScorecardPanelProps) {
+export function ScorecardPanel({ match, balls, onSelectBall, onSelectPlayer }: ScorecardPanelProps) {
   const [chartMode, setChartMode] = useState<'worm' | 'manhattan'>('worm');
 
   if (!match) return null;
   const sc = match.scorecard;
   const maxOverRuns = Math.max(12, ...sc.oversSummary.map((o) => o.runs));
   const maxBatterRuns = Math.max(1, ...sc.batters.map((b) => b.runs));
+
+  // Real ball-outcome fingerprint derived strictly from stored cycle deliveries
+  const cycleBalls = balls.filter(
+    (b) => b.matchCycle === match.matchCycle && b.innings === match.currentInnings,
+  );
+  const totalDist = Math.max(1, cycleBalls.length);
+  const fpDots = cycleBalls.filter((b) => b.isLegal && b.totalRuns === 0 && !b.isWicket).length;
+  const fpWkts = cycleBalls.filter((b) => b.isWicket).length;
+  const fpFours = cycleBalls.filter((b) => !b.isWicket && b.runsBatter === 4).length;
+  const fpSixes = cycleBalls.filter((b) => !b.isWicket && b.runsBatter === 6).length;
+  const fpExtras = cycleBalls.filter((b) => !b.isWicket && b.runsBatter < 4 && b.extraType !== 'none').length;
+  const fpRotate = Math.max(0, cycleBalls.length - fpDots - fpWkts - fpFours - fpSixes - fpExtras);
+  const fpSegments = [
+    { key: 'dot', label: 'Dots', count: fpDots, cls: 'fp-seg--dot' },
+    { key: 'rot', label: '1s–3s', count: fpRotate, cls: 'fp-seg--rot' },
+    { key: 'four', label: '4s', count: fpFours, cls: 'fp-seg--four' },
+    { key: 'six', label: '6s', count: fpSixes, cls: 'fp-seg--six' },
+    { key: 'ext', label: 'Extras', count: fpExtras, cls: 'fp-seg--ext' },
+    { key: 'wkt', label: 'Wickets', count: fpWkts, cls: 'fp-seg--wkt' },
+  ].filter((s) => s.count > 0);
+
+  // Top 3 Turning Points derived strictly from real stored deliveries
+  const turningPoints: Array<{ key: string; title: string; detail: string; seq: number }> = [];
+  const bestOver = [...sc.oversSummary].sort((a, b) => b.runs - a.runs)[0];
+  if (bestOver) {
+    const ovBalls = cycleBalls.filter((b) => b.over === bestOver.over);
+    const seq = ovBalls[ovBalls.length - 1]?.seq;
+    if (seq) {
+      turningPoints.push({
+        key: `ov-${bestOver.over}`,
+        title: `Biggest over: Over ${bestOver.over}`,
+        detail: `${bestOver.runs} runs${bestOver.wickets > 0 ? `, ${bestOver.wickets} wkt` : ''}`,
+        seq,
+      });
+    }
+  }
+  const latestWktBall = [...cycleBalls].reverse().find((b) => b.isWicket);
+  if (latestWktBall) {
+    turningPoints.push({
+      key: `wkt-${latestWktBall.seq}`,
+      title: `Breakthrough: ${latestWktBall.striker}`,
+      detail: `${latestWktBall.wicketType} b ${latestWktBall.bowler} (${latestWktBall.over - 1}.${latestWktBall.ballInOver})`,
+      seq: latestWktBall.seq,
+    });
+  }
+  const bigHit = [...cycleBalls].reverse().find((b) => b.runsBatter === 6) ??
+    [...cycleBalls].reverse().find((b) => b.runsBatter === 4);
+  if (bigHit) {
+    turningPoints.push({
+      key: `hit-${bigHit.seq}`,
+      title: `${bigHit.runsBatter === 6 ? 'Maximum' : 'Boundary'}: ${bigHit.striker}`,
+      detail: `${bigHit.runsBatter} off ${bigHit.bowler} (${bigHit.over - 1}.${bigHit.ballInOver})`,
+      seq: bigHit.seq,
+    });
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -116,6 +174,51 @@ export function ScorecardPanel({ match, balls, onSelectBall }: ScorecardPanelPro
         ) : (
           <p className="meta-text" style={{ margin: 0 }}>Over breakdown appears after delivery 1.</p>
         )}
+
+        {cycleBalls.length > 0 ? (
+          <div className="fingerprint-wrap" aria-label="Innings delivery outcome distribution">
+            <div className="fingerprint-bar">
+              {fpSegments.map((seg) => (
+                <span
+                  key={seg.key}
+                  className={`fp-seg ${seg.cls}`}
+                  style={{ flexGrow: seg.count }}
+                  title={`${seg.label}: ${seg.count} (${Math.round((seg.count / totalDist) * 100)}%)`}
+                />
+              ))}
+            </div>
+            <div className="fingerprint-legend">
+              {fpSegments.map((seg) => (
+                <span key={seg.key} className="fp-legend-item">
+                  <span className={`fp-swatch ${seg.cls}`} aria-hidden="true" />
+                  <span>{seg.label}</span>
+                  <span className="mono">{Math.round((seg.count / totalDist) * 100)}%</span>
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {turningPoints.length > 0 ? (
+          <div className="turning-points">
+            <div className="meta-text" style={{ fontWeight: 500, color: 'var(--color-ink)' }}>
+              Turning points
+            </div>
+            <div className="tp-list">
+              {turningPoints.map((tp) => (
+                <button
+                  key={tp.key}
+                  type="button"
+                  className="tp-btn"
+                  onClick={() => onSelectBall?.(tp.seq)}
+                >
+                  <span className="tp-title">{tp.title}</span>
+                  <span className="meta-text mono">{tp.detail}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {/* Full Batting & Bowling Studio Grid */}
@@ -147,10 +250,24 @@ export function ScorecardPanel({ match, balls, onSelectBall }: ScorecardPanelPro
                 </thead>
                 <tbody>
                   {sc.batters.map((b) => (
-                    <tr key={b.name}>
+                    <tr
+                      key={b.name}
+                      className={onSelectPlayer ? 'clickable-row' : undefined}
+                      onClick={() => onSelectPlayer?.({ role: 'batter', name: b.name })}
+                      tabIndex={onSelectPlayer ? 0 : undefined}
+                      onKeyDown={(e) => {
+                        if (onSelectPlayer && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onSelectPlayer({ role: 'batter', name: b.name });
+                        }
+                      }}
+                    >
                       <td>
-                        <div style={{ fontWeight: b.isOut ? 400 : 600 }}>
-                          {b.name}{b.isOut ? '' : '*'}
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontWeight: b.isOut ? 400 : 600 }}>
+                          <span>{b.name}{b.isOut ? '' : '*'}</span>
+                          {onSelectPlayer ? (
+                            <ChevronRight size={13} strokeWidth={1.5} className="row-chevron" aria-hidden="true" />
+                          ) : null}
                         </div>
                         <div className="meta-text" style={{ fontSize: 11 }}>
                           {b.dismissal ?? 'not out'}
@@ -199,8 +316,26 @@ export function ScorecardPanel({ match, balls, onSelectBall }: ScorecardPanelPro
                 </thead>
                 <tbody>
                   {sc.bowlers.map((bw) => (
-                    <tr key={bw.name}>
-                      <td style={{ fontWeight: 500 }}>{bw.name}</td>
+                    <tr
+                      key={bw.name}
+                      className={onSelectPlayer ? 'clickable-row' : undefined}
+                      onClick={() => onSelectPlayer?.({ role: 'bowler', name: bw.name })}
+                      tabIndex={onSelectPlayer ? 0 : undefined}
+                      onKeyDown={(e) => {
+                        if (onSelectPlayer && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onSelectPlayer({ role: 'bowler', name: bw.name });
+                        }
+                      }}
+                    >
+                      <td style={{ fontWeight: 500 }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <span>{bw.name}</span>
+                          {onSelectPlayer ? (
+                            <ChevronRight size={13} strokeWidth={1.5} className="row-chevron" aria-hidden="true" />
+                          ) : null}
+                        </span>
+                      </td>
                       <td className="num">{bw.overs}</td>
                       <td className="num">{bw.runsConceded}</td>
                       <td className="num" style={{ fontWeight: 600 }}>{bw.wickets}</td>
