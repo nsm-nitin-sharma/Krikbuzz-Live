@@ -19,6 +19,8 @@ export class CommentaryService {
 
   scheduleUpgrade(ball: BallEvent, scorecard: InningsScorecard): void {
     if (!this.aiRouter.hasAnyProvider()) return;
+    // Skip deliveries already pre-scripted by OverPlanner before broadcast (zero duplicate calls!)
+    if (ball.commentarySource !== 'deterministic') return;
 
     const now = Date.now();
     // Always prioritize wickets & boundaries; throttle routine dots to respect free-tier RPM

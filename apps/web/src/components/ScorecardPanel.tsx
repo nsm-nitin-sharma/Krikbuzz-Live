@@ -41,6 +41,41 @@ export function ScorecardPanel({ match, balls, onSelectBall, onSelectPlayer }: S
     { key: 'wkt', label: 'Wickets', count: fpWkts, cls: 'fp-seg--wkt' },
   ].filter((s) => s.count > 0);
 
+  // Top 3 Turning Points derived strictly from real stored deliveries
+  const turningPoints: Array<{ key: string; title: string; detail: string; seq: number }> = [];
+  const bestOver = [...sc.oversSummary].sort((a, b) => b.runs - a.runs)[0];
+  if (bestOver) {
+    const ovBalls = cycleBalls.filter((b) => b.over === bestOver.over);
+    const seq = ovBalls[ovBalls.length - 1]?.seq;
+    if (seq) {
+      turningPoints.push({
+        key: `ov-${bestOver.over}`,
+        title: `Biggest over: Over ${bestOver.over}`,
+        detail: `${bestOver.runs} runs${bestOver.wickets > 0 ? `, ${bestOver.wickets} wkt` : ''}`,
+        seq,
+      });
+    }
+  }
+  const latestWktBall = [...cycleBalls].reverse().find((b) => b.isWicket);
+  if (latestWktBall) {
+    turningPoints.push({
+      key: `wkt-${latestWktBall.seq}`,
+      title: `Breakthrough: ${latestWktBall.striker}`,
+      detail: `${latestWktBall.wicketType} b ${latestWktBall.bowler} (${latestWktBall.over - 1}.${latestWktBall.ballInOver})`,
+      seq: latestWktBall.seq,
+    });
+  }
+  const bigHit = [...cycleBalls].reverse().find((b) => b.runsBatter === 6) ??
+    [...cycleBalls].reverse().find((b) => b.runsBatter === 4);
+  if (bigHit) {
+    turningPoints.push({
+      key: `hit-${bigHit.seq}`,
+      title: `${bigHit.runsBatter === 6 ? 'Maximum' : 'Boundary'}: ${bigHit.striker}`,
+      detail: `${bigHit.runsBatter} off ${bigHit.bowler} (${bigHit.over - 1}.${bigHit.ballInOver})`,
+      seq: bigHit.seq,
+    });
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Momentum Worm / Manhattan Card */}
@@ -159,6 +194,27 @@ export function ScorecardPanel({ match, balls, onSelectBall, onSelectPlayer }: S
                   <span>{seg.label}</span>
                   <span className="mono">{Math.round((seg.count / totalDist) * 100)}%</span>
                 </span>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
+        {turningPoints.length > 0 ? (
+          <div className="turning-points">
+            <div className="meta-text" style={{ fontWeight: 500, color: 'var(--color-ink)' }}>
+              Turning points
+            </div>
+            <div className="tp-list">
+              {turningPoints.map((tp) => (
+                <button
+                  key={tp.key}
+                  type="button"
+                  className="tp-btn"
+                  onClick={() => onSelectBall?.(tp.seq)}
+                >
+                  <span className="tp-title">{tp.title}</span>
+                  <span className="meta-text mono">{tp.detail}</span>
+                </button>
               ))}
             </div>
           </div>

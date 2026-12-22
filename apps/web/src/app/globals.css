@@ -1,5 +1,5 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "Living Broadcast Radio & Match-Night Cinema with gentle camera drift, stadium crowd bed, en-IN radio commentary, inline theater over calls, and crunch-time tension" · vibe: alive floodlit broadcast, intimate radio booth, zero clutter · modes: dark+light · v8.0.0 */
-/* critique: Inline Press box button (zero overlap), living camera drift + warm tower haze, free Web Speech radio commentary, pink-noise crowd murmur bed, between-over recap cards, inline Theater Over predictions, crunch-time glow, and aligned CRR/RRR legend */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: custom · idea: "Living Broadcast Cinema with bottom-to-top outcome curtain overlay, real recorded stadium crowd cheering, Document PiP floating mini score, live H2H matchups, and turning points" · vibe: 4K night stadium drama, effortless fluid motion, authentic crowd roar · modes: dark+light · v10.0.0 */
+/* critique: Real Mixkit MP3 stadium crowd audio (zero synth wind), silky bottom-to-top rising tinted curtain overlay for WICKET/6/4, Document PiP always-on-top mini score, live batter-vs-bowler H2H, 3-pace projection matrix, and clickable Turning Points */
 
 :root {
   /* === Light Mode Default: Gallery Porcelain === */
@@ -90,6 +90,20 @@
   --color-sweep-wkt: rgba(184, 38, 38, 0.30);
   --color-tower-haze: rgba(255, 241, 206, 0.14);
   --color-crunch-edge: rgba(236, 192, 91, 0.16);
+  --color-banner-six-bg: rgba(22, 18, 8, 0.88);
+  --color-banner-four-bg: rgba(6, 22, 34, 0.88);
+  --color-banner-wkt-bg: rgba(36, 8, 8, 0.9);
+  --color-banner-sheen: rgba(255, 255, 255, 0.14);
+  --color-curtain-six-mid: rgba(186, 128, 18, 0.56);
+  --color-curtain-six-deep: rgba(146, 94, 8, 0.64);
+  --color-curtain-four-mid: rgba(12, 96, 146, 0.56);
+  --color-curtain-four-deep: rgba(8, 66, 108, 0.64);
+  --color-curtain-wkt-mid: rgba(154, 24, 24, 0.58);
+  --color-curtain-wkt-deep: rgba(112, 12, 18, 0.72);
+  --color-curtain-ink-six: #fff7dc;
+  --color-curtain-ink-four: #e9f6ff;
+  --color-curtain-ink-wkt: #ffecec;
+  --color-curtain-shadow: rgba(4, 10, 8, 0.42);
 
   /* Typography */
   --font-display: var(--font-plus-jakarta), system-ui, -apple-system, sans-serif;
@@ -3979,5 +3993,338 @@ textarea {
   .cine-photo--alive,
   .floodlight-haze {
     animation: none;
+  }
+}
+
+/* ============================================================
+   v9.0 Broadcast Event Banners & High-Impact Micro-Details
+   ============================================================ */
+.event-banner {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding: var(--space-4) var(--space-6);
+  border-top: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  backdrop-filter: blur(18px);
+  z-index: 6;
+  animation: banner-slide 340ms var(--ease-spring);
+}
+
+.event-banner--six {
+  color: var(--color-six-light);
+  background-color: var(--color-banner-six-bg);
+}
+
+.event-banner--four {
+  color: var(--color-four-light);
+  background-color: var(--color-banner-four-bg);
+}
+
+.event-banner--wicket {
+  color: var(--color-wicket-light);
+  background-color: var(--color-banner-wkt-bg);
+}
+
+@keyframes banner-slide {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.event-banner-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, var(--color-banner-sheen) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: sheen-pass 1100ms var(--ease-out) forwards;
+}
+
+@keyframes sheen-pass {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.event-banner-inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.event-banner-word {
+  font-family: var(--font-broadcast);
+  font-size: clamp(2.75rem, 6vw, 4.5rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 0.9;
+  color: currentColor;
+}
+
+.event-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.event-banner-main {
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  font-weight: 600;
+  color: var(--color-stage-ink);
+}
+
+.event-banner-sub {
+  font-size: 12px;
+  color: var(--color-stage-ink-2);
+}
+
+/* Micro-Details: Free Hit, Streak, Live Tick, Score Pop & Wicket Jolt */
+.free-hit-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-six-dark-ink);
+  background-color: var(--color-six-light);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-pill);
+}
+
+.hot-tag {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-six-light);
+  border: 1px solid var(--color-six-light);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-tag);
+}
+
+.lt-micro {
+  font-size: 11px;
+  color: var(--color-stage-muted);
+}
+
+.seq-tick {
+  animation: tick-pop 280ms var(--ease-out);
+}
+
+@keyframes tick-pop {
+  from {
+    opacity: 0.45;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.score-pop-bnd {
+  display: inline-block;
+  transform-origin: left bottom;
+  animation: score-bump 320ms var(--ease-spring);
+}
+
+@keyframes score-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.score-jolt-wkt {
+  display: inline-block;
+  animation: wkt-jolt 260ms var(--ease-out);
+}
+
+@keyframes wkt-jolt {
+  0% { transform: translateX(0); }
+  25% { transform: translateX(-3px); }
+  50% { transform: translateX(3px); }
+  75% { transform: translateX(-2px); }
+  100% { transform: translateX(0); }
+}
+
+.keycap {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink);
+  background-color: var(--color-paper-3);
+  border: 1px solid var(--color-rule-strong);
+  border-radius: var(--radius-tag);
+  padding: 2px var(--space-2);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-banner,
+  .event-banner-sheen,
+  .seq-tick,
+  .score-pop-bnd,
+  .score-jolt-wkt {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .event-banner {
+    backdrop-filter: none;
+  }
+}
+
+/* ============================================================
+   v10.0 Rising Outcome Curtain Overlay + Turning Points
+   ============================================================ */
+.cine-inner {
+  z-index: 4;
+}
+
+.outcome-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-6);
+  text-align: center;
+  contain: layout paint;
+  animation: curtain-rise-exit 2900ms linear forwards;
+  will-change: transform, opacity;
+}
+
+.outcome-curtain--six {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--color-curtain-six-mid) 36%,
+    var(--color-curtain-six-deep) 56%,
+    transparent 100%
+  );
+  color: var(--color-curtain-ink-six);
+}
+
+.outcome-curtain--four {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--color-curtain-four-mid) 36%,
+    var(--color-curtain-four-deep) 56%,
+    transparent 100%
+  );
+  color: var(--color-curtain-ink-four);
+}
+
+.outcome-curtain--wicket {
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    var(--color-curtain-wkt-mid) 34%,
+    var(--color-curtain-wkt-deep) 58%,
+    transparent 100%
+  );
+  color: var(--color-curtain-ink-wkt);
+}
+
+/* Smooth continuous sine-eased glide (ZERO stops, ZERO multi-bezier stall!) */
+@keyframes curtain-rise-exit {
+  0%   { opacity: 0;    transform: translate3d(0, 96%, 0); }
+  10%  { opacity: 0.72; transform: translate3d(0, 56%, 0); }
+  20%  { opacity: 0.96; transform: translate3d(0, 28%, 0); }
+  30%  { opacity: 1;    transform: translate3d(0, 12%, 0); }
+  40%  { opacity: 1;    transform: translate3d(0, 3%, 0); }
+  50%  { opacity: 1;    transform: translate3d(0, -2%, 0); }
+  60%  { opacity: 0.98; transform: translate3d(0, -7%, 0); }
+  70%  { opacity: 0.92; transform: translate3d(0, -15%, 0); }
+  80%  { opacity: 0.72; transform: translate3d(0, -32%, 0); }
+  90%  { opacity: 0.36; transform: translate3d(0, -64%, 0); }
+  100% { opacity: 0;    transform: translate3d(0, -104%, 0); }
+}
+
+.outcome-curtain-word {
+  font-family: var(--font-broadcast);
+  font-size: clamp(7rem, 19vw, 14rem);
+  font-weight: 700;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+}
+
+.outcome-curtain-word--wicket {
+  font-size: clamp(4.5rem, 13vw, 9.5rem);
+  letter-spacing: 0.08em;
+}
+
+.outcome-curtain-detail {
+  font-size: clamp(1rem, 1.8vw, 1.25rem);
+  font-weight: 600;
+  color: var(--color-stage-ink);
+}
+
+.outcome-curtain-sub {
+  font-size: 12px;
+  color: var(--color-stage-ink-2);
+}
+
+/* Turning Points Strip inside Scorecard */
+.turning-points {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-rule);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.tp-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tp-btn {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background-color: var(--color-paper);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+}
+
+.tp-btn:hover {
+  background-color: var(--color-paper-2);
+  border-color: var(--color-rule-strong);
+}
+
+.tp-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outcome-curtain {
+    animation: curtain-fade-only 2400ms ease forwards;
+  }
+
+  @keyframes curtain-fade-only {
+    0% { opacity: 0; }
+    15% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { opacity: 0; }
   }
 }

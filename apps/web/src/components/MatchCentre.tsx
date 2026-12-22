@@ -9,7 +9,9 @@ import {
   startStadiumAmbience,
   stopCommentary,
   stopStadiumAmbience,
+  stopStadiumAudio,
 } from '@/lib/sound';
+import { isPiPSupported, openMiniScoreWindow, renderMiniScore } from '@/lib/pip';
 import { useMatchStream } from '@/hooks/useMatchStream';
 import { BroadcastStage } from './BroadcastStage';
 import { BallFeed } from './BallFeed';
@@ -48,6 +50,10 @@ export function MatchCentre() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [pipSupported, setPipSupported] = useState(false);
+  const [pipActive, setPipActive] = useState(false);
+  const pipWinRef = useRef<Window | null>(null);
 
   const [lockedByOver, setLockedByOver] = useState<Record<string, PredictionBucket>>({});
   const [predictBusy, setPredictBusy] = useState(false);
@@ -67,6 +73,7 @@ export function MatchCentre() {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
     }
+    setPipSupported(isPiPSupported());
     const savedTheme = localStorage.getItem('krikbuzz-theme');
     const resolved = savedTheme === 'light' ? 'light' : 'dark';
     setTheme(resolved);
@@ -84,7 +91,44 @@ export function MatchCentre() {
     }
   }, []);
 
-  // Ambient stadium crowd murmur synced with Sound toggle
+  // Live Browser Tab Title reflecting exact score & Wicket/Six/Four flashes
+  useEffect(() => {
+    if (!stream.match) return;
+    const sc = stream.match.scorecard;
+    const base = `${sc.battingTeam} ${sc.runs}/${sc.wickets} (${sc.overs}) — Krikbuzz Live`;
+    if (latestBall?.isWicket) {
+      document.title = `WICKET · ${sc.battingTeam} ${sc.runs}/${sc.wickets} — Krikbuzz Live`;
+      const t = setTimeout(() => {
+        document.title = base;
+      }, 2800);
+      return () => clearTimeout(t);
+    }
+    if (latestBall?.runsBatter === 6) {
+      document.title = `SIX · ${sc.battingTeam} ${sc.runs}/${sc.wickets} — Krikbuzz Live`;
+      const t = setTimeout(() => {
+        document.title = base;
+      }, 2400);
+      return () => clearTimeout(t);
+    }
+    if (latestBall?.runsBatter === 4) {
+      document.title = `FOUR · ${sc.battingTeam} ${sc.runs}/${sc.wickets} — Krikbuzz Live`;
+      const t = setTimeout(() => {
+        document.title = base;
+      }, 2200);
+      return () => clearTimeout(t);
+    }
+    document.title = base;
+  }, [stream.match?.scorecard.runs, stream.match?.scorecard.wickets, stream.match?.scorecard.overs, latestBall?.seq]);
+
+  // Keep Floating Document PiP Mini-Score updated in real time
+  useEffect(() => {
+    const win = pipWinRef.current;
+    if (win && !win.closed) {
+      renderMiniScore(win, stream.match, latestBall);
+    }
+  }, [stream.match, latestBall]);
+
+  // Ambient stadium crowd audio preload synced with Sound toggle
   useEffect(() => {
     if (soundEnabled) {
       startStadiumAmbience();
@@ -199,6 +243,11 @@ export function MatchCentre() {
       } else if (e.key === '5') {
         setCinemaMode(false);
         setRailTab('ask');
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((o) => !o);
+      } else if (e.key === 'Escape') {
+        setShortcutsOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -254,6 +303,46 @@ export function MatchCentre() {
       stream.pushToast(err instanceof ApiError ? err.message : 'Could not lock prediction.');
     } finally {
       setPredictBusy(false);
+    }
+  }
+
+  async function handleTogglePiP() {
+    if (pipWinRef.current && !pipWinRef.current.closed) {
+      pipWinRef.current.close();
+      pipWinRef.current = null;
+      setPipActive(false);
+      return;
+    }
+    try {
+      const win = await openMiniScoreWindow(() => {
+        pipWinRef.current = null;
+        setPipActive(false);
+      });
+      if (win) {
+        pipWinRef.current = win;
+        setPipActive(true);
+        renderMiniScore(win, stream.match, latestBall);
+      }
+    } catch {
+      stream.pushToast('Could not open floating mini score');
+    }
+  }
+
+  async function handleShareScore() {
+    if (!stream.match) return;
+    const sc = stream.match.scorecard;
+    const active = sc.batters.filter((b) => !b.isOut).slice(-1)[0];
+    const tail =
+      stream.match.resultText ??
+      (stream.match.target !== null
+        ? `Need ${Math.max(0, stream.match.target - sc.runs)} from ${Math.max(0, stream.match.oversPerInnings * 6 - sc.legalBalls)} balls`
+        : `RR ${sc.runRate.toFixed(2)}`);
+    const text = `${sc.battingTeam} ${sc.runs}/${sc.wickets} (${sc.overs}) vs ${sc.bowlingTeam}${active ? ` · ${active.name}* ${active.runs}(${active.balls})` : ''} · ${tail} | Krikbuzz Live`;
+    try {
+      await navigator.clipboard.writeText(text);
+      stream.pushToast('Score copied to clipboard');
+    } catch {
+      stream.pushToast('Could not copy score');
     }
   }
 
@@ -325,6 +414,8 @@ export function MatchCentre() {
         activeMatchId={activeMatchId}
         onSelectMatch={(id) => {
           lastSpokenSeqRef.current = null;
+          stopStadiumAudio();
+          stopCommentary();
           setActiveMatchId(id);
         }}
         match={stream.match}
@@ -339,6 +430,8 @@ export function MatchCentre() {
         radioEnabled={radioEnabled}
         pushSubscribed={pushSubscribed}
         cinemaMode={cinemaMode}
+        pipSupported={pipSupported}
+        pipActive={pipActive}
         user={user}
         lockedNextBucket={lockedNextBucket}
         predictBusy={predictBusy}
@@ -353,9 +446,12 @@ export function MatchCentre() {
         }}
         onEnablePush={() => void handleEnablePush()}
         onToggleCinema={() => setCinemaMode((c) => !c)}
+        onTogglePiP={() => void handleTogglePiP()}
         onOpenAdmin={() => setAdminOpen(true)}
         onOpenAuth={() => setAuthOpen(true)}
         onLogout={handleLogout}
+        onShareScore={() => void handleShareScore()}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
         onSelectBall={jumpToBall}
         onQuickPredict={(inn, ov, b) => void handleQuickPredict(inn, ov, b)}
       />
@@ -458,6 +554,41 @@ export function MatchCentre() {
       </div>
 
       <AuthSheet open={authOpen} onClose={() => setAuthOpen(false)} onAuthenticated={handleAuthSuccess} />
+      {shortcutsOpen ? (
+        <div
+          className="backdrop"
+          role="presentation"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShortcutsOpen(false);
+          }}
+        >
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
+            <div className="card-head">
+              <h2 className="ledger-title">Keyboard shortcuts</h2>
+              <button type="button" className="btn btn-sm" onClick={() => setShortcutsOpen(false)}>
+                Esc
+              </button>
+            </div>
+            <ul className="row-list">
+              {[
+                ['1 – 5', 'Switch Press Box tabs (Feed, Score, Predict, Wall, Ask AI)'],
+                ['F', 'Toggle Full-Screen Theater mode'],
+                ['M', 'Toggle stadium foley & cheering'],
+                ['R', 'Toggle live radio commentary voice'],
+                ['T', 'Toggle Dark / Daylight Press Box'],
+                ['/', 'Jump straight to Ask AI'],
+                ['J / K', 'Step through commentary balls'],
+                ['?', 'Open or close this cheatsheet'],
+              ].map(([key, desc]) => (
+                <li key={key} className="row-item">
+                  <span style={{ fontSize: 13, color: 'var(--color-ink-2)' }}>{desc}</span>
+                  <kbd className="keycap mono">{key}</kbd>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      ) : null}
       <PlayerDrawer
         player={selectedPlayer}
         match={stream.match}

@@ -6,13 +6,16 @@ import { toRibbonBall } from '@krikbuzz/shared';
 import {
   Bell,
   BellOff,
+  Keyboard,
   LogOut,
   Maximize2,
   Mic,
   MicOff,
   Moon,
   PanelRightOpen,
+  PictureInPicture2,
   RefreshCw,
+  Share2,
   SlidersHorizontal,
   Sun,
   User,
@@ -50,6 +53,8 @@ interface BroadcastStageProps {
   radioEnabled: boolean;
   pushSubscribed: boolean;
   cinemaMode: boolean;
+  pipSupported: boolean;
+  pipActive: boolean;
   user: PublicUser | null;
   lockedNextBucket: PredictionBucket | null;
   predictBusy: boolean;
@@ -58,9 +63,12 @@ interface BroadcastStageProps {
   onToggleRadio: () => void;
   onEnablePush: () => void;
   onToggleCinema: () => void;
+  onTogglePiP: () => void;
   onOpenAdmin: () => void;
   onOpenAuth: () => void;
   onLogout: () => void;
+  onShareScore: () => void;
+  onOpenShortcuts: () => void;
   onSelectBall: (seq: number) => void;
   onQuickPredict: (innings: 1 | 2, over: number, bucket: PredictionBucket) => void;
 }
@@ -105,6 +113,8 @@ export function BroadcastStage({
   radioEnabled,
   pushSubscribed,
   cinemaMode,
+  pipSupported,
+  pipActive,
   user,
   lockedNextBucket,
   predictBusy,
@@ -113,17 +123,22 @@ export function BroadcastStage({
   onToggleRadio,
   onEnablePush,
   onToggleCinema,
+  onTogglePiP,
   onOpenAdmin,
   onOpenAuth,
   onLogout,
+  onShareScore,
+  onOpenShortcuts,
   onSelectBall,
   onQuickPredict,
 }: BroadcastStageProps) {
   const [stageMode, setStageMode] = useState<StageMode>('live');
   const [flash, setFlash] = useState<{
+    seq: number;
     kind: 'four' | 'six' | 'wicket';
     tag: string;
     detail: string;
+    subline: string;
   } | null>(null);
   const [overRecap, setOverRecap] = useState<{
     over: number;
@@ -136,23 +151,34 @@ export function BroadcastStage({
 
   useEffect(() => {
     if (!latestBall) return;
+    const ballRef = `${latestBall.over - 1}.${latestBall.ballInOver}`;
     if (latestBall.isWicket) {
+      const outBatter = match?.scorecard.batters.find((b) => b.name === latestBall.striker);
+      const figText = outBatter
+        ? `${outBatter.runs} (${outBatter.balls})  ·  ${outBatter.fours} four${outBatter.fours === 1 ? '' : 's'}, ${outBatter.sixes} six${outBatter.sixes === 1 ? '' : 'es'}`
+        : `${latestBall.wicketType} b ${latestBall.bowler}`;
       setFlash({
+        seq: latestBall.seq,
         kind: 'wicket',
-        tag: 'Wicket',
-        detail: `${latestBall.striker} ${latestBall.wicketType} b ${latestBall.bowler}`,
+        tag: 'WICKET',
+        detail: `${latestBall.striker}  ${latestBall.wicketType} b ${latestBall.bowler}`,
+        subline: figText,
       });
     } else if (latestBall.runsBatter === 6) {
       setFlash({
+        seq: latestBall.seq,
         kind: 'six',
-        tag: 'Six',
-        detail: `${latestBall.striker} clears the rope`,
+        tag: '6',
+        detail: `SIX  ·  ${latestBall.striker} clears the rope`,
+        subline: `Over ${ballRef}  ·  off ${latestBall.bowler}`,
       });
     } else if (latestBall.runsBatter === 4) {
       setFlash({
+        seq: latestBall.seq,
         kind: 'four',
-        tag: 'Four',
-        detail: `${latestBall.striker} finds the boundary`,
+        tag: '4',
+        detail: `FOUR  ·  ${latestBall.striker} finds the boundary`,
+        subline: `Over ${ballRef}  ·  off ${latestBall.bowler}`,
       });
     } else {
       setFlash(null);
@@ -160,7 +186,7 @@ export function BroadcastStage({
 
     const timers: Array<ReturnType<typeof setTimeout>> = [];
     if (latestBall.isWicket || latestBall.runsBatter >= 4) {
-      timers.push(setTimeout(() => setFlash(null), 2600));
+      timers.push(setTimeout(() => setFlash(null), 2950));
     }
 
     // Between-over broadcast recap card
@@ -289,8 +315,42 @@ export function BroadcastStage({
         })()
       : null;
 
+  // Real bowler spell dots count & batter hot-streak (2+ consecutive boundaries)
+  const isFreeHit = Boolean(latestBall && latestBall.extraType === 'no_ball' && match?.status === 'live');
+  const bowlerDots = currentBowler
+    ? cycleBalls.filter((b) => b.bowler === currentBowler.name && b.isLegal && b.totalRuns === 0).length
+    : 0;
+  const hotBatters = new Set<string>();
+  for (const b of activeBatters) {
+    const lastTwo = cycleBalls
+      .filter((x) => x.striker === b.name && x.extraType !== 'wide')
+      .slice(-2);
+    if (lastTwo.length === 2 && lastTwo.every((x) => x.runsBatter >= 4)) {
+      hotBatters.add(b.name);
+    }
+  }
+
   const totalFours = sc ? sc.batters.reduce((s, b) => s + b.fours, 0) : 0;
   const totalSixes = sc ? sc.batters.reduce((s, b) => s + b.sixes, 0) : 0;
+
+  // Real current Batter vs Bowler Head-to-Head from this match's stored balls
+  const h2hBalls =
+    strikerLine && currentBowler
+      ? cycleBalls.filter(
+          (b) => b.striker === strikerLine.name && b.bowler === currentBowler.name && b.extraType !== 'wide',
+        )
+      : [];
+  const h2hRuns = h2hBalls.reduce((s, b) => s + b.runsBatter, 0);
+  const h2hFours = h2hBalls.filter((b) => b.runsBatter === 4).length;
+  const h2hSixes = h2hBalls.filter((b) => b.runsBatter === 6).length;
+  const h2hOuts = h2hBalls.filter((b) => b.isWicket).length;
+
+  // 3-Pace Honest Score Projection (pure cricket run-rate math, zero fake ML)
+  const oversRemaining = match && sc ? Math.max(0, match.oversPerInnings - sc.legalBalls / 6) : 0;
+  const projPar = sc ? Math.round(sc.runs + oversRemaining * 8) : 0;
+  const projBlitz = sc ? Math.round(sc.runs + oversRemaining * 12) : 0;
+  const projCurr = projected ?? (sc ? Math.round(sc.runs + oversRemaining * sc.runRate) : 0);
+
   const tickerBalls = [...cycleBalls].reverse().slice(0, 3);
 
   const overChapters = match
@@ -337,7 +397,26 @@ export function BroadcastStage({
       <div className="floodlight-haze" aria-hidden="true" />
       <div className="cine-scrim" aria-hidden="true" />
       <div className={`stage-mood${flash ? ` stage-mood--${flash.kind}` : ''}`} aria-hidden="true" />
-      {flash ? <div className={`floodlight-sweep floodlight-sweep--${flash.kind}`} aria-hidden="true" /> : null}
+
+      {/* Bottom-to-Top Rising Outcome Curtain Overlay over the background image */}
+      {flash ? (
+        <div
+          key={`curtain-${flash.seq}`}
+          className={`outcome-curtain outcome-curtain--${flash.kind}`}
+          role="status"
+          aria-live="assertive"
+        >
+          <span
+            className={`outcome-curtain-word${
+              flash.kind === 'wicket' ? ' outcome-curtain-word--wicket' : ''
+            }`}
+          >
+            {flash.tag}
+          </span>
+          <span className="outcome-curtain-detail">{flash.detail}</span>
+          <span className="outcome-curtain-sub mono">{flash.subline}</span>
+        </div>
+      ) : null}
 
       <div className="cine-inner">
         {/* Whisper Top Chrome — zero overlap in Theater or Split mode */}
@@ -395,6 +474,36 @@ export function BroadcastStage({
               title="Wicket push alerts"
             >
               {pushSubscribed ? <Bell size={15} strokeWidth={1.6} /> : <BellOff size={15} strokeWidth={1.6} />}
+            </button>
+            <button
+              type="button"
+              className="wall-icon-btn"
+              onClick={onShareScore}
+              aria-label="Copy live score snapshot"
+              title="Copy score snapshot"
+            >
+              <Share2 size={15} strokeWidth={1.6} />
+            </button>
+            {pipSupported ? (
+              <button
+                type="button"
+                className={`wall-icon-btn${pipActive ? ' wall-icon-btn--on' : ''}`}
+                onClick={onTogglePiP}
+                aria-label={pipActive ? 'Close floating mini score' : 'Pop out floating mini score'}
+                aria-pressed={pipActive}
+                title="Floating mini score (PiP)"
+              >
+                <PictureInPicture2 size={15} strokeWidth={1.6} />
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="wall-icon-btn"
+              onClick={onOpenShortcuts}
+              aria-label="Keyboard shortcuts"
+              title="Keyboard shortcuts (?)"
+            >
+              <Keyboard size={15} strokeWidth={1.6} />
             </button>
             <button
               type="button"
@@ -466,8 +575,9 @@ export function BroadcastStage({
                     ) : (
                       <RefreshCw size={12} strokeWidth={1.8} aria-hidden="true" />
                     )}
-                    <span className="mono">{statusLabel}</span>
+                    <span key={lastSeq} className="mono seq-tick">{statusLabel}</span>
                   </span>
+                  {isFreeHit ? <span className="free-hit-tag">Free hit</span> : null}
                   {radioEnabled ? <span className="on-air-tag">On air</span> : null}
                   {isCrunchTime ? <span className="crunch-tag">Crunch time</span> : null}
                   <span>Innings {match.currentInnings} of 2</span>
@@ -479,7 +589,16 @@ export function BroadcastStage({
                     <span className="cine-team">{sc.battingTeam}</span>
                     <span className="cine-vs">vs {sc.bowlingTeam}</span>
                   </div>
-                  <span className="cine-runs">
+                  <span
+                    key={flash ? `score-${flash.seq}` : 'score-idle'}
+                    className={`cine-runs${
+                      flash?.kind === 'wicket'
+                        ? ' score-jolt-wkt'
+                        : flash?.kind === 'four' || flash?.kind === 'six'
+                          ? ' score-pop-bnd'
+                          : ''
+                    }`}
+                  >
                     {animatedRuns}
                     <span className="cine-slash">/</span>
                     {sc.wickets}
@@ -554,12 +673,7 @@ export function BroadcastStage({
                   </p>
                 )}
 
-                {flash ? (
-                  <div className={`cine-moment cine-moment--${flash.kind}`} role="status" aria-live="assertive">
-                    <span className="cine-moment-word">{flash.tag}</span>
-                    <span className="cine-moment-detail">{flash.detail}</span>
-                  </div>
-                ) : overRecap ? (
+                {overRecap && !flash ? (
                   <div className="over-recap-card" role="status">
                     <span className="over-recap-head mono">Over {overRecap.over} complete</span>
                     <span className="over-recap-val">
@@ -614,26 +728,45 @@ export function BroadcastStage({
                   <MomentumWorm match={match} balls={balls} onStage onSelectBall={onSelectBall} />
                 </div>
               ) : stageMode === 'duel' ? (
-                <div className="cine-overlay-band cine-duel-band view-enter">
-                  <div className="cine-duel-stat">
-                    <span className="cine-duel-lbl">Partnership</span>
-                    <strong className="cine-duel-val">
-                      {partRuns} <span>({partBalls})</span>
-                    </strong>
-                  </div>
-                  <div className="cine-duel-stat">
-                    <span className="cine-duel-lbl">Boundaries</span>
-                    <strong className="cine-duel-val">
-                      {totalFours} <span>4s</span> {totalSixes} <span>6s</span>
-                    </strong>
-                  </div>
-                  <div className="cine-duel-stat">
-                    <span className="cine-duel-lbl">Extras</span>
-                    <strong className="cine-duel-val">{sc.extras.total}</strong>
-                  </div>
-                  <div className="cine-duel-stat">
-                    <span className="cine-duel-lbl">Run rate</span>
-                    <strong className="cine-duel-val">{sc.runRate.toFixed(2)}</strong>
+                <div className="cine-overlay-band view-enter" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div className="cine-duel-band">
+                    <div className="cine-duel-stat">
+                      <span className="cine-duel-lbl">Partnership</span>
+                      <strong className="cine-duel-val">
+                        {partRuns} <span>({partBalls})</span>
+                      </strong>
+                    </div>
+                    <div className="cine-duel-stat">
+                      <span className="cine-duel-lbl">Boundaries</span>
+                      <strong className="cine-duel-val">
+                        {totalFours} <span>4s</span> {totalSixes} <span>6s</span>
+                      </strong>
+                    </div>
+                    <div className="cine-duel-stat">
+                      <span className="cine-duel-lbl">
+                        {match.target !== null ? 'Target pace' : 'Projected (CRR / 8 / 12)'}
+                      </span>
+                      <strong className="cine-duel-val">
+                        {match.target !== null
+                          ? `${projCurr}`
+                          : `${projCurr} / ${projPar} / ${projBlitz}`}
+                        <span>{match.target !== null ? ` vs ${match.target}` : ''}</span>
+                      </strong>
+                    </div>
+                    <div className="cine-duel-stat">
+                      <span className="cine-duel-lbl">
+                        {strikerLine && currentBowler ? `${strikerLine.name} vs ${currentBowler.name}` : 'Matchup'}
+                      </span>
+                      <strong className="cine-duel-val">
+                        {h2hBalls.length > 0 ? (
+                          <>
+                            {h2hRuns} <span>({h2hBalls.length}b · {h2hFours}x4 {h2hSixes}x6{h2hOuts > 0 ? ` · ${h2hOuts}W` : ''})</span>
+                          </>
+                        ) : (
+                          <span>Yet to face</span>
+                        )}
+                      </strong>
+                    </div>
                   </div>
                 </div>
               ) : null}
@@ -717,9 +850,14 @@ export function BroadcastStage({
                 <div className="lt-col">
                   {activeBatters.map((b, i) => (
                     <div key={b.name} className="lt-row">
-                      <span className={i === 0 ? 'lt-name' : 'lt-muted'}>
-                        {b.name}
-                        {i === 0 ? '*' : ''}
+                      <span className={i === 0 ? 'lt-name' : 'lt-muted'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <span>
+                          {b.name}
+                          {i === 0 ? '*' : ''}
+                        </span>
+                        {hotBatters.has(b.name) ? (
+                          <span className="hot-tag">Streak</span>
+                        ) : null}
                       </span>
                       <span className="mono lt-fig">
                         {b.runs} <span className="lt-muted">({b.balls})</span>
@@ -737,7 +875,12 @@ export function BroadcastStage({
                 <div className="lt-col">
                   {currentBowler ? (
                     <div className="lt-row">
-                      <span className="lt-name">{currentBowler.name}</span>
+                      <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.25 }}>
+                        <span className="lt-name">{currentBowler.name}</span>
+                        <span className="lt-micro mono">
+                          {bowlerDots} dot{bowlerDots === 1 ? '' : 's'} · eco {currentBowler.economy.toFixed(2)}
+                        </span>
+                      </span>
                       <span className="mono lt-fig" style={{ color: 'var(--color-six-light)' }}>
                         {currentBowler.wickets}/{currentBowler.runsConceded} ({currentBowler.overs})
                       </span>
