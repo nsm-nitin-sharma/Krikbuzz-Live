@@ -34,6 +34,8 @@ services:
         sync: false
       - key: ADMIN_NAME
         value: Match Admin
+      - key: LLM_PROVIDER
+        value: gemini
       - key: GROQ_API_KEY
         sync: false
       - key: GROQ_FAST_MODEL
@@ -43,7 +45,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-2.0-flash
+        value: gemini-3.5-flash-lite
       - key: VAPID_PUBLIC_KEY
         sync: false
       - key: VAPID_PRIVATE_KEY
