@@ -153,3 +153,49 @@ See [`docs/DEPLOY.md`](docs/DEPLOY.md) for step-by-step free deployment using **
 
 - `main` — Production-ready stable branch (merged by owner after verification).
 - `AI` — Active development branch where verified milestones are committed and pushed.
+
+---
+
+## Live Deployment
+
+- **Web Client (Vercel):** https://krikbuzz-live-six-mocha.vercel.app/
+- **API & WebSocket Hub (Render):** https://krikbuzz-live-api-l03a.onrender.com
+- **Health Check:** https://krikbuzz-live-api-l03a.onrender.com/api/health
+- **Readiness (`pubsub: "redis"`, `aiEnabled: true`):** https://krikbuzz-live-api-l03a.onrender.com/api/ready
+
+---
+
+## Test Logins & Roles
+
+- **Fan account:** Create any account instantly via the UI (`Sign in` → `Sign up`) or `POST /api/auth/signup`. The server always enforces `role: "fan"`.
+- **Admin account:** Configured exclusively via `ADMIN_EMAIL` and `ADMIN_PASSWORD` environment variables (never hardcoded or committed to git).
+
+---
+
+## Feature Status
+
+| Requirement | Status | Notes |
+| --- | --- | --- |
+| **M1** Auth & Roles | Complete | Signup/login, Bearer JWT, server-enforced `fan`/`admin` RBAC |
+| **M2** Live Feed & Scorecard | Complete | Always-live `demo` match (2.5s loop), legal-ball overs, monotonic `seq` |
+| **M3** Realtime & Replay | Complete | Verified **50/50** live WS clients (`11–18 ms` spread) + ordered `?since=<seq>` replay |
+| **M4** Predictions & Leaderboard | Complete | `0-5`, `6-10`, `11+`, locked on over start, `10/3/0` scoring, no duplicates |
+| **M5** Fan Chat | Complete | Realtime WS chat, `5/10s` rate limit (`429`), AI + heuristic moderation (`422`) |
+| **M6** AI Commentary & Ask | Complete | Live Gemini commentary (`OverPlanner` batching) + grounded Ask with refusal guardrails |
+| **M7** Product Quality | Complete | Responsive mobile-first UI, 4 states, keyboard shortcuts, ARIA basics |
+| **G1** Redis Pub/Sub Scaling | Complete | Live Redis Cloud Pub/Sub verified (`pubsub: "redis"`) |
+| **G2** AI Innings Summary | Complete | Auto-generated 3-highlight `Gemini summary` on innings completion |
+| **Bonus** Offline PWA | Complete | Service Worker caches app shell & `/api/matches` JSON |
+| **Bonus** Wicket Web Push | Complete | VAPID-signed push enabled live (`/api/push/vapid-public-key` → `enabled: true`) |
+| **Bonus** Voice Ask | Complete | Web Speech API (`en-IN`) mic input in Ask AI panel |
+
+---
+
+## AI Usage Log
+
+- **Runtime AI (in-app):** Google Gemini (`gemini-3.5-flash-lite`) via `apps/api/src/services/aiRouter.ts` with Groq + deterministic fallback for:
+  1. Pre-planned, non-blocking 1-line ball commentary (`overPlanner.ts` batches upcoming randomized deliveries into 1 call using private `#` RAM fields).
+  2. Grounded *"Ask the match"* Q&A (stats computed deterministically from Postgres; LLM only phrases verified JSON facts with strict refusal guardrails).
+  3. Fan chat moderation (instant heuristic + AI classifier blocking abuse and prompt injection with `HTTP 422`).
+  4. End-of-innings 3-highlight summaries (`summaryService.ts`).
+- **Development assistance:** AI coding assistance (Antigravity) was used to scaffold modules, write unit/contract/load tests, iterate on UI/UX polish, and debug deployment/build issues. All architecture decisions, API contracts, security guardrails, and live production deployments were verified through automated tests (`22/22` unit tests, E2E contract suite, and live 50-client WS load benchmark).

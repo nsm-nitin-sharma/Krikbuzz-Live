@@ -119,7 +119,19 @@ Krikbuzz-Live/
 
 ---
 
-## 5. Security & Zero-Cost Controls
+## 5. Key Engineering Trade-Offs
+
+| Decision | Trade-Off & Rationale |
+| --- | --- |
+| **Native `ws` + Redis Pub/Sub vs Socket.IO** | Lower per-message overhead and exact `/ws?matchId=<id>&since=<seq>` contract control; Redis Pub/Sub enables multi-instance fan-out (`G1`) while falling back to in-memory locally. |
+| **Pre-planned over buffer (`OverPlanner`) vs per-ball LLM call** | Uses 1 Gemini call per over instead of 6 (~83% fewer tokens/calls) and eliminates visible fallback→Gemini flicker, while ECMAScript hard-private `#` fields keep upcoming deliveries inaccessible in RAM (`<0.01 ms` pop). |
+| **Deterministic cricket math + LLM phrasing vs pure LLM Q&A** | Zero hallucinated stats — TypeScript computes runs/overs/SR/top scorer strictly from stored balls, and `verifyNumericGrounding` rejects fabricated numbers at the cost of narrower out-of-scope refusal. |
+| **Node built-in `crypto.scrypt` vs `bcrypt`** | Zero native C++ build failures across Windows and Alpine Docker containers while preserving strong salted hashing with `timingSafeEqual`. |
+| **Free-tier split (Vercel + Render + Supabase + Redis Cloud)** | Meets the strict ₹0 budget with no credit card; mitigated Render Free sleep via a 10-minute `cron-job.org` `GET /api/health` ping and added offline PWA caching for resilience. |
+
+---
+
+## 6. Security & Zero-Cost Controls
 
 - **Hardening:** Helmet security headers, strict CORS allowlist, Zod validation on 100% of inputs, parameterized Drizzle SQL, auth brute-force rate limit, WS payload cap (16 KB) & heartbeat pruning.
 - **Zero-Rupee Budget:** Vercel Free (`apps/web`), Render Free (`apps/api` with keep-alive cron), Supabase Free Postgres, Redis Cloud Free (30MB, no daily command cap), Groq + Gemini free tiers, self-generated VAPID Web Push.
